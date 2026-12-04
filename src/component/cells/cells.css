@@ -7,6 +7,13 @@
    letra, y una clase le gana a ella.                                                                          */
 
 
+/*  EL ALTO DE UNA CELDA (WrapperCell): 28 px, o lo que diga el deslizador de la altura de las filas de Mesas
+    (--fila-alto, en 'register-table-scroll' de registers.css; RowScaleSlider). Fuera de Mesas la variable no existe
+    y miden 28 px, como siempre.  */
+.cell-row { height: var(--fila-alto, 28px); }
+.cell-row-min { min-height: var(--fila-alto, 28px); }
+
+
 .cell-time {
     position: relative;
 }
@@ -41,8 +48,8 @@
     position: absolute;
     top: 50%;
     right: 5px;
-    width: 20px;
-    height: 20px;
+    width: min(20px, calc(var(--fila-alto, 28px) - 6px));
+    height: min(20px, calc(var(--fila-alto, 28px) - 6px));
     padding: 0;
     display: inline-flex;
     align-items: center;

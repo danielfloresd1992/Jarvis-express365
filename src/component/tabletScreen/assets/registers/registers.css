@@ -149,8 +149,8 @@
 
 .register-verifier {
     flex: none;
-    width: 18px;
-    height: 18px;
+    width: min(18px, calc(var(--fila-alto, 28px) - 8px));
+    height: min(18px, calc(var(--fila-alto, 28px) - 8px));
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -186,8 +186,8 @@
 
 /*  El «+» de cada fila (AddProcessButton)  */
 .register-add {
-    width: 22px;
-    height: 22px;
+    width: min(22px, calc(var(--fila-alto, 28px) - 4px));
+    height: min(22px, calc(var(--fila-alto, 28px) - 4px));
     padding: 0;
     border: 1px solid var(--color-jx-regla2);
     border-radius: 6px;
@@ -206,8 +206,8 @@
     Limpiar (ClearButton)— en rojo sobre rojo suave, para que se vea entre las franjas de color; al pasar el
     ratón se llena de rojo con la papelera en blanco, y así se nota que borra.  */
 .register-process-delete {
-    width: 24px;
-    height: 24px;
+    width: min(24px, calc(var(--fila-alto, 28px) - 4px));
+    height: min(24px, calc(var(--fila-alto, 28px) - 4px));
     padding: 0;
     display: inline-flex;
     align-items: center;
@@ -284,7 +284,7 @@
     escribir en ella, aparece todo como estaba. Se oculta con 'opacity' y no con 'visibility': así una celda
     vacía sigue atrapando el clic que estampa la hora, que es como se empieza una mesa.  */
 .register-rotation--free > .register-rotation__row > div {
-    height: 22px;
+    height: var(--fila-libre, 22px);
 }
 
 .register-rotation--free > .register-rotation__row:not(:hover):not(:focus-within) > div:not(:first-child) > * {
@@ -292,15 +292,15 @@
 }
 
 .register-rotation--free .register-add {
-    width: 18px;
-    height: 18px;
+    width: min(18px, calc(var(--fila-libre, 22px) - 4px));
+    height: min(18px, calc(var(--fila-libre, 22px) - 4px));
     border-color: transparent;
 }
 
 .register-rotation--free .register-manager,
 .register-rotation--free .register-touches,
 .register-rotation--free .register-save {
-    height: 18px;
+    height: min(18px, calc(var(--fila-libre, 22px) - 4px));
 }
 
 
@@ -658,7 +658,7 @@
     position: relative;
     flex: none;
     width: 30px;
-    height: 24px;
+    height: min(24px, calc(var(--fila-alto, 28px) - 2px));
     padding: 0 0 1px;
     border-radius: 6px;
     font-size: 11px;
@@ -687,7 +687,7 @@
 
 /*  Pulsada: sin la raya del pie y 2 px más abajo por arriba, con el pie donde estaba.  */
 .register-manager:active {
-    height: 22px;
+    height: min(22px, calc(var(--fila-alto, 28px) - 4px));
     padding-bottom: 0;
     border-bottom-width: 1px;
     transform: translateY(1px);
@@ -730,7 +730,7 @@
     display: inline-flex;
     align-items: center;
     gap: 3px;
-    height: 24px;
+    height: min(24px, calc(var(--fila-alto, 28px) - 2px));
     padding: 0 5px 1px 6px;
     border: 1px solid color-mix(in srgb, var(--color-jx-tinta) 22%, var(--color-jx-regla2));
     border-bottom: 3px solid color-mix(in srgb, var(--color-jx-tinta) 40%, var(--color-jx-regla2));
@@ -743,7 +743,7 @@
 .register-touches:hover:not(:disabled) { background: var(--color-jx-hundido); }
 
 .register-touches:active:not(:disabled) {
-    height: 22px;
+    height: min(22px, calc(var(--fila-alto, 28px) - 4px));
     padding-bottom: 0;
     border-bottom-width: 1px;
     transform: translateY(1px);
@@ -772,7 +772,7 @@
 .register-save {
     flex: none;
     width: 26px;
-    height: 24px;
+    height: min(24px, calc(var(--fila-alto, 28px) - 2px));
     padding: 0 0 1px;
     display: inline-flex;
     align-items: center;
@@ -798,7 +798,7 @@
 
 .register-save:active:not(:disabled),
 .register-save[aria-busy='true'] {
-    height: 22px;
+    height: min(22px, calc(var(--fila-alto, 28px) - 4px));
     padding-bottom: 0;
     border-bottom-width: 1px;
     transform: translateY(1px);
@@ -1842,8 +1842,8 @@
     position: absolute;
     top: 50%;
     right: 4px;
-    width: 22px;
-    height: 22px;
+    width: min(22px, calc(var(--fila-alto, 28px) - 4px));
+    height: min(22px, calc(var(--fila-alto, 28px) - 4px));
     padding: 0;
     display: inline-flex;
     align-items: center;
@@ -1873,8 +1873,8 @@
     position: absolute;
     top: 50%;
     right: 4px;
-    width: 22px;
-    height: 22px;
+    width: min(22px, calc(var(--fila-alto, 28px) - 4px));
+    height: min(22px, calc(var(--fila-alto, 28px) - 4px));
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1949,7 +1949,7 @@
 /*  «Reportar» (ReportDelayButton): píldora roja con el reloj y la palabra. Blanco sobre 'critico-texto', 5,2 : 1.  */
 .register-report {
     flex: none;
-    height: 20px;
+    height: min(20px, calc(var(--fila-alto, 28px) - 6px));
     padding: 0 7px 0 5px;
     display: inline-flex;
     align-items: center;
@@ -1973,7 +1973,7 @@
     usuario). El verde es el de texto: con el blanco da 5,94 : 1, lo que pide una letra tan pequeña.  */
 .register-reported {
     flex: none;
-    height: 18px;
+    height: min(18px, calc(var(--fila-alto, 28px) - 8px));
     padding: 0 6px 0 5px;
     display: inline-flex;
     align-items: center;
@@ -2013,8 +2013,8 @@
     El rojo de texto con el blanco da 5,2 : 1.  */
 .register-resend {
     flex: none;
-    width: 20px;
-    height: 20px;
+    width: min(20px, calc(var(--fila-alto, 28px) - 6px));
+    height: min(20px, calc(var(--fila-alto, 28px) - 6px));
     padding: 0;
     display: inline-flex;
     align-items: center;
@@ -2066,8 +2066,8 @@
     1,1 s— pero más hondo, y nunca del todo apagado: es un botón. Al pasar el ratón se queda quieto y más oscuro.  */
 .register-kitchen {
     flex: none;
-    width: 20px;
-    height: 20px;
+    width: min(20px, calc(var(--fila-alto, 28px) - 6px));
+    height: min(20px, calc(var(--fila-alto, 28px) - 6px));
     padding: 0;
     display: inline-flex;
     align-items: center;
@@ -2652,4 +2652,109 @@
 
 @media (prefers-reduced-motion: reduce) {
     .register-rotation--just-verified::before { animation: none; }
+}
+
+
+/* ═══════════════════════════════════════════════
+   LA ALTURA DE LAS FILAS DE MESAS (pedido del usuario, 2026-12-04: «un zoom negativo para empequeñecer las
+   celdas a voluntad en altura»)
+   ═══════════════════════════════════════════════
+
+   El deslizador de la barra de herramientas (RowScaleSlider, useRowScale) pone --fila-escala en el contenedor de la
+   tabla (RegisterTable), de 0,6 a 1. De ella salen el alto de una fila en uso (--fila-alto, 28 px a 1) y el de una
+   libre (--fila-libre, 22 px a 1). Las celdas miden eso (cell-row, en cells.css) y los botones de la fila, lo de
+   siempre mientras quepan: min(su tamaño, lo que deja la fila). Así, al 100 % todo mide lo mismo que antes.  */
+.register-table-scroll {
+    --fila-alto: calc(28px * var(--fila-escala, 1));
+    --fila-libre: calc(22px * var(--fila-escala, 1));
+}
+
+/*  En el hueco entre los filtros y «Ordenar», centrado: los dos márgenes automáticos se reparten el sitio que sobra,
+    y «Ordenar» deja de empujar (su margen automático solo hace falta sin el deslizador).  */
+.register-row-scale {
+    margin-inline: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 30px;
+    padding: 0 4px 0 10px;
+    border: 1px solid var(--color-jx-regla2);
+    border-radius: 9px;
+    background: var(--color-jx-tarjeta);
+    color: var(--color-jx-tinta2);
+}
+
+/*  Las teclas de la fila —los gerentes, la mano y el disquete— se comen casi toda la fila cuando encoge, y lo de dentro
+    encoge con ellas cuando ya no cabe: la letra de los gerentes y los iconos. Al 100 % todo mide lo de siempre.  */
+.register-manager {
+    font-size: min(11px, calc(var(--fila-alto, 28px) * 0.55));
+}
+
+.register-touches svg:first-child,
+.register-save svg {
+    width: min(13px, calc(var(--fila-alto, 28px) - 7px));
+    height: min(13px, calc(var(--fila-alto, 28px) - 7px));
+}
+
+.register-touches svg:last-child {
+    width: min(9px, calc(var(--fila-alto, 28px) - 10px));
+    height: min(9px, calc(var(--fila-alto, 28px) - 10px));
+}
+
+.register-row-scale + .register-sort {
+    margin-left: 0;
+}
+
+.register-row-scale__icon {
+    flex: none;
+}
+
+/*  El deslizador, con el tramo recorrido en verde (--row-scale-fill, en RowScaleSlider)  */
+.register-row-scale__range {
+    width: 120px;
+    height: 4px;
+    margin: 0;
+    appearance: none;
+    border-radius: 999px;
+    background: linear-gradient(to right, var(--color-jx-verde-barra) var(--row-scale-fill, 100%), var(--color-jx-regla2) var(--row-scale-fill, 100%));
+    cursor: pointer;
+}
+
+.register-row-scale__range::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border: 2px solid #ffffff;
+    border-radius: 50%;
+    background: var(--color-jx-verde-barra);
+    box-shadow: 0 1px 3px rgb(47 42 30 / 0.4);
+}
+
+.register-row-scale__range:focus-visible {
+    outline: 2px solid var(--color-jx-verde-barra);
+    outline-offset: 4px;
+}
+
+/*  El porcentaje: un clic vuelve al 100 %. Apagado cuando ya está ahí.  */
+.register-row-scale__value {
+    min-width: 46px;
+    height: 22px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    font-size: 11.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-jx-tinta);
+    cursor: pointer;
+}
+
+.register-row-scale__value:hover:not(:disabled) {
+    background: var(--color-jx-hundido);
+}
+
+.register-row-scale__value:disabled {
+    color: var(--color-jx-tinta3);
+    cursor: default;
 }

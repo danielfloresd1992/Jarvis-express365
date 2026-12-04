@@ -17,6 +17,7 @@ import useOperationalDay from '../../hook/useOperationalDay.jsx';
 import { localOperationalDay } from '../../../../libs/date_time/operationalDay.js';
 import useStaleRotations from '../../hook/useStaleRotations.jsx';
 import useTableView from '../../hook/useTableView.jsx';
+import useRowScale from '../../hook/useRowScale.jsx';
 
 
 /*  EL REGISTRO, CON SU BARRA
@@ -84,6 +85,10 @@ export default function Registers({ session, establishment = session.establishme
     // no entran: van aparte, arriba.
     const tableView = useTableView({ records: store.records, staleIds: stale?.ids, attentionLimit: attention, cleaningLimit: cleaning, dishTypes });
 
+    // rowScale = «la altura de las filas de Mesas», en porcentaje: el deslizador de la barra de herramientas (useRowScale;
+    // pedido del usuario). A la tabla solo le llega el número, para no repintarla con un objeto nuevo en cada pintado.
+    const rowScale = useRowScale();
+
     return (
         <>
             {/*  Las pestañas a la izquierda; a la derecha los totales del día ('ml-auto' los empuja) y, tras
@@ -147,10 +152,12 @@ export default function Registers({ session, establishment = session.establishme
                     onClearQuery={tableView.clearQuery}
                     onShow={tableView.setShow}
                     onSort={tableView.setSort}
+                    rowScale={rowScale}
                 />
 
                 <RegisterTable
                     records={store.records}
+                    rowScale={rowScale.value}
                     rows={tableView.rows}
                     query={tableView.view.query}
                     sort={tableView.view.sort}

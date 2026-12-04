@@ -1,4 +1,5 @@
 import { SHOW_OPTIONS, SORT_OPTIONS } from '../../../../libs/tickets/tableView.js';
+import RowScaleSlider from './RowScaleSlider.jsx';
 
 
 /*  LA BARRA DE HERRAMIENTAS DE MESAS (pedido del usuario; propuesta «A · Barra de herramientas», elegida en el lienzo
@@ -6,7 +7,9 @@ import { SHOW_OPTIONS, SORT_OPTIONS } from '../../../../libs/tickets/tableView.j
  *
  *  Entre la barra del register y la tabla, solo en la pestaña Mesas. Tres mandos, siempre a la vista:
  *
- *      [🔍 Buscar mesa…  ✕]   (Todas 9) (En curso 8) (Terminadas 1) (● Con demora 3)        Ordenar [Llegada│1 → 9│9 → 1]
+ *      [🔍 Buscar mesa…  ✕]   (Todas 9) (En curso 8) (Terminadas 1) (● Con demora 3)   ⇕ ━━●━ 80 %   Ordenar [Llegada│1 → 9│9 → 1]
+ *
+ *  En el hueco del medio, la altura de las filas (RowScaleSlider; pedido del usuario, 2026-12-04).
  *
  *  Buscar manda sobre mostrar: mientras se busca, las cápsulas se apagan (se ven todas las mesas que coinciden), y
  *  pulsar una borra la búsqueda. Escape en el buscador también lo borra.
@@ -31,8 +34,9 @@ const SHOW_TITLES = {
  *  @param {function} onClearQuery  borrar la búsqueda
  *  @param {function} onShow        recibe qué mostrar: 'all' | 'open' | 'finished' | 'late'
  *  @param {function} onSort        recibe el orden: 'arrival' | 'asc' | 'desc'
+ *  @param {object}   rowScale      la altura de las filas: { value, min, max, step, change, reset } (useRowScale)
  */
-export default function RegisterToolbar({ view, counts, onQuery, onClearQuery, onShow, onSort }) {
+export default function RegisterToolbar({ view, counts, onQuery, onClearQuery, onShow, onSort, rowScale }) {
 
     // searching = «se está buscando una mesa»: entonces lo que se muestra no cuenta
     const searching = view.query !== '';
@@ -94,6 +98,20 @@ export default function RegisterToolbar({ view, counts, onQuery, onClearQuery, o
                     ))
                 }
             </div>
+
+            {/*  LA ALTURA DE LAS FILAS, en el hueco del medio  */}
+            {
+                rowScale && (
+                    <RowScaleSlider
+                        value={rowScale.value}
+                        min={rowScale.min}
+                        max={rowScale.max}
+                        step={rowScale.step}
+                        onChange={rowScale.change}
+                        onReset={rowScale.reset}
+                    />
+                )
+            }
 
             {/*  CÓMO ORDENAR, a la derecha  */}
             <div role='group' aria-label='Ordenar las filas' className='register-sort'>

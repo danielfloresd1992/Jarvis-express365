@@ -36,11 +36,14 @@ import './cells.css';
  *  @param {boolean} tall    la celda ocupa el alto entero de su fila en vez de una
  *                           línea: los datos de una mesa, que abarcan todas las líneas
  *                           de sus procesos.
+ *
+ *  El alto, 28 px, sale de 'cell-row' (cells.css) y no de 'h-7': en Mesas lo cambia el deslizador de la altura de
+ *  las filas (--fila-alto).
  */
 export function WrapperCell({ classStyles = '', estilo, titulo, tall = false, children }) {
     return (
         <div
-            className={`cursor-pointer flex-1 min-w-0 overflow-hidden ${tall ? 'self-stretch min-h-7' : 'h-7'} flex items-center justify-center text-[length:clamp(10px,1.8cqw,13px)] border-b border-b-jx-regla text-center leading-[1.15] border-r border-r-jx-regla ${classStyles}`}
+            className={`cursor-pointer flex-1 min-w-0 overflow-hidden ${tall ? 'self-stretch cell-row-min' : 'cell-row'} flex items-center justify-center text-[length:clamp(10px,1.8cqw,13px)] border-b border-b-jx-regla text-center leading-[1.15] border-r border-r-jx-regla ${classStyles}`}
             style={estilo}
             title={titulo}
         >

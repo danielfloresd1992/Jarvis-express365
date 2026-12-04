@@ -765,7 +765,7 @@ function RegisterRecordRow({ record, liveByKey, attentionLimit, cleaningLimit, a
                             //  (registers.css), y necesita sitio y que la celda no la recorte.
                             <WrapperCell classStyles='register-rail register-managers-cell cursor-default gap-2'>
                                 <ManagerButtons managers={managers} touches={record.touch} dimmed={noTable} onTouch={touchOne} />
-                                <span aria-hidden='true' className='shrink-0 w-px h-[18px] mx-0.5 bg-jx-regla2' />
+                                <span aria-hidden='true' className='shrink-0 w-px h-[65%] mx-0.5 bg-jx-regla2' />
                                 <TouchToggle count={record.touch.length} open={touchesOpen} disabled={noTable} onToggle={() => setTouchesOpen(!touchesOpen)} />
                             </WrapperCell>
                         )

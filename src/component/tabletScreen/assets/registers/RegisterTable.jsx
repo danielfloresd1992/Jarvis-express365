@@ -65,8 +65,10 @@ import './registers.css';
  *  @param {boolean}  filtering       se está buscando o mostrando solo una parte
  *  @param {string}   emptyText       qué decir si así no queda ninguna fila
  *  @param {function} onResetFilters  quitar la búsqueda y lo que se muestra (el botón de ese aviso)
+ *  @param {number}   rowScale        la altura de las filas, en porcentaje (useRowScale): 100 = la de siempre. Baja a la
+ *                                    tabla como la variable CSS --fila-escala, que leen las alturas de registers.css y cells.css.
  */
-function RegisterTable({ records, liveOrders, attentionLimit, cleaningLimit, attentionOrigin, cleaningOrigin, writeRecord, writeProcess, writeListOpen, addProcess, deleteProcess, clearRecord, closeRecord, addTouch, writeTouch, deleteTouch, onReportDelay, hasReading, readingError, censusing, censusReadings, censusLength, alreadyThere, managers, establishmentId, people, pendingIds, stale, dishTypes, novelties, verifications = null, justVerified = null, rows, query = '', sort = 'arrival', filtering = false, emptyText = '', onResetFilters }) {
+function RegisterTable({ records, liveOrders, attentionLimit, cleaningLimit, attentionOrigin, cleaningOrigin, writeRecord, writeProcess, writeListOpen, addProcess, deleteProcess, clearRecord, closeRecord, addTouch, writeTouch, deleteTouch, onReportDelay, hasReading, readingError, censusing, censusReadings, censusLength, alreadyThere, managers, establishmentId, people, pendingIds, stale, dishTypes, novelties, verifications = null, justVerified = null, rows, query = '', sort = 'arrival', filtering = false, emptyText = '', onResetFilters, rowScale = 100 }) {
 
     // current = «las rotaciones de hoy, y las filas en blanco»: las de días anteriores van aparte, en su bloque
     const current = useMemo(() => (stale?.ids.size > 0 ? records.filter(record => !stale.ids.has(record.id)) : records), [records, stale]);
@@ -82,6 +84,10 @@ function RegisterTable({ records, liveOrders, attentionLimit, cleaningLimit, att
     const widthOfManagers = managersWidth(managers.length);
     const grid = useMemo(() => tableGrid(widthOfManagers), [widthOfManagers]);
     const stripes = useMemo(() => columnStripes(widthOfManagers), [widthOfManagers]);
+
+    // scrollStyle = «el fondo de franjas y la altura de las filas»: --fila-escala la leen las celdas y los botones de cada
+    // fila ('register-table-scroll', en registers.css). Al 100 % no se pone y todo mide lo de siempre.
+    const scrollStyle = useMemo(() => (rowScale === 100 ? stripes : { ...stripes, '--fila-escala': rowScale / 100 }), [stripes, rowScale]);
 
     // limits = «los tiempos de referencia del local», para que la cabecera diga con cuáles se marcan las duraciones
     const limits = { attentionLimit, cleaningLimit };
@@ -138,7 +144,7 @@ function RegisterTable({ records, liveOrders, attentionLimit, cleaningLimit, att
             {/*  Se desplaza hacia abajo, nunca hacia los lados: las columnas se reparten el ancho que
                  haya. '@container' deja a las celdas medir la letra por él. Su fondo son las franjas de
                  color de las columnas (columnStripes).  */}
-            <div ref={containerRef} onKeyDown={onKeyDown} className='@container flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden' style={stripes}>
+            <div ref={containerRef} onKeyDown={onKeyDown} className='register-table-scroll @container flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden' style={scrollStyle}>
               <GridNavProvider nav={nav}>
 
                 {/*  CABECERA FIJA. 'z-10' no es decorativo: sin él las filas que pasan por debajo al
