@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { readRecords, writeRecords, withBlankRows, setRecordField, setProcessField, setListOpen, appendBlankProcess, applyTabletOrders, createRecord, stampShift, stampDevice, bornAt, withBirth } from '../../../libs/tickets/tableRecords.js';
+import { readRecords, writeRecords, withBlankRows, withBlankCount, setRecordField, setProcessField, setListOpen, appendBlankProcess, applyTabletOrders, createRecord, stampShift, stampDevice, bornAt, withBirth } from '../../../libs/tickets/tableRecords.js';
 import { deviceId } from '../../../libs/tickets/deviceId.js';
 import { getCurrentTime } from '../../cells/GridCells.jsx';
 import { randomTouchFinish } from '../../../libs/date_time/touchFinish.js';
@@ -68,6 +68,9 @@ function useRegisterStore({ establishmentId, orders, simulating, shift, dishType
 
     const [records, setRecords] = useState(() => withBlankRows([]));
 
+    // blankCountRef = «cuántas filas en blanco van al final»: las que pide la altura de las filas (setBlankRows)
+    const blankCountRef = useRef(undefined);
+
     // recordsRef = «las mesas, ya escritas». Se escribe en cada tecla, y la tecla siguiente tiene que
     // leer lo de la anterior sin esperar a que React vuelva a pintar.
     const recordsRef = useRef(records);
@@ -103,7 +106,7 @@ function useRegisterStore({ establishmentId, orders, simulating, shift, dishType
         //  La que acaba de nacer toma el turno, y el equipo donde nace: solo si nace AQUÍ. Lo que llega de la API
         //  ('trusted') trae el suyo, o ninguno (de antes del campo), y ponerle este haría que este equipo se la quedara.
         const shifted = stampShift(recordsRef.current, allowed, shiftRef.current);
-        const withBlanks = withBlankRows(trusted ? shifted : stampDevice(recordsRef.current, shifted, deviceId()));
+        const withBlanks = withBlankRows(trusted ? shifted : stampDevice(recordsRef.current, shifted, deviceId()), blankCountRef.current);
         if (withBlanks === recordsRef.current) return;
 
         recordsRef.current = withBlanks;
@@ -118,7 +121,7 @@ function useRegisterStore({ establishmentId, orders, simulating, shift, dishType
     //  1. AL ABRIR Y AL CAMBIAR DE LOCAL: lo guardado de ESE local. Si se está simulando, eso es lo que
     //     queda apartado, y la simulación sigue encima.
     useEffect(() => {
-        const loaded = withBlankRows(readRecords(establishmentId));
+        const loaded = withBlankRows(readRecords(establishmentId), blankCountRef.current);
 
         if (simulatingRef.current) realRef.current = loaded;
 
@@ -312,7 +315,20 @@ function useRegisterStore({ establishmentId, orders, simulating, shift, dishType
     }), [commit]);
 
 
+    // setBlankRows = «cuántas filas en blanco tiene que haber al final» (blankRowsFor, con la altura del deslizador). Las
+    // filas en blanco no llevan nada: no se suben a la API ni hace falta guardarlas; lo hará el próximo cambio.
+    const setBlankRows = useCallback((count) => {
+        if (count === blankCountRef.current) return;
+        blankCountRef.current = count;
+        const resized = withBlankCount(recordsRef.current, count);
+        if (resized === recordsRef.current) return;
+        recordsRef.current = resized;
+        setRecords(resized);
+    }, []);
+
+
     return {
+        setBlankRows,
         records, writeRecord, writeProcess, writeListOpen, addProcess, deleteProcess, clearRecord, closeRecord, isVerifiedRecord,
         addTouch, writeTouch, deleteTouch, bringToToday, clear, setOrderGuard, reapplyOrders: applyOrders,
         sync: { status: sync.status, people: sync.people, pendingIds: sync.pendingIds },

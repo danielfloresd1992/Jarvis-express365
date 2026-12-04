@@ -85,6 +85,11 @@ const FIXED_DISH_TYPE = createDishTypes([]).fromOrder;
 // escribir el primer carácter, la fila sigue siendo la misma y no se pierde lo que se está tecleando.
 const BLANK_RECORDS = 30;
 
+// blankRowsFor = «cuántas filas en blanco hacen falta con esta altura de fila» (el deslizador de Mesas, en porcentaje):
+// 30 al 100 %, y más cuanto más bajas, para que la tabla quede igual de llena (pedido del usuario, 2026-12-04: al
+// encogerlas sobraba sitio abajo). 80 % → 38, 60 % → 50.
+export const blankRowsFor = (scalePercent) => Math.ceil((BLANK_RECORDS * 100) / Math.max(1, Number(scalePercent) || 100));
+
 // STORAGE_PREFIX = «el principio de la llave donde se guarda cada local»: 'mesas:<_id del local>'
 const STORAGE_PREFIX = 'mesas';
 
@@ -226,15 +231,24 @@ function withTicketProcess(record, previousTable) {
 
 
 
-// withBlankRows = «con las filas en blanco del final»: que la lista termine en BLANK_RECORDS rotaciones
-// en blanco, para anotar a mano. Se llama después de cada cambio.
-export function withBlankRows(records) {
+// withBlankRows = «con las filas en blanco del final»: que la lista termine en 'count' rotaciones en blanco (BLANK_RECORDS
+// si no se dice), para anotar a mano. Se llama después de cada cambio. Solo añade: si hay de más, se quedan.
+export function withBlankRows(records, count = BLANK_RECORDS) {
 
     // trailing = «cuántas rotaciones en blanco hay ya al final»
     const trailing = records.length - firstTrailingBlank(records);
-    if (trailing >= BLANK_RECORDS) return records;
+    if (trailing >= count) return records;
 
-    return [...records, ...Array.from({ length: BLANK_RECORDS - trailing }, () => createRecord())];
+    return [...records, ...Array.from({ length: count - trailing }, () => createRecord())];
+}
+
+// withBlankCount = «con EXACTAMENTE 'count' filas en blanco al final»: añade las que falten o quita las que sobren, siempre
+// del final. Es para cuando cambia la altura de las filas (blankRowsFor): una fila en blanco no lleva nada, así que
+// quitarla no pierde nada.
+export function withBlankCount(records, count) {
+    const trailing = records.length - firstTrailingBlank(records);
+    if (trailing > count) return records.slice(0, records.length - (trailing - count));
+    return withBlankRows(records, count);
 }
 
 

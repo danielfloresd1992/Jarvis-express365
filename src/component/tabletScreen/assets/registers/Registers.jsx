@@ -15,6 +15,7 @@ import RegisterToolbar from './RegisterToolbar.jsx';
 import RegisterViewSummary from './RegisterViewSummary.jsx';
 import useOperationalDay from '../../hook/useOperationalDay.jsx';
 import { localOperationalDay } from '../../../../libs/date_time/operationalDay.js';
+import { blankRowsFor } from '../../../../libs/tickets/tableRecords.js';
 import useStaleRotations from '../../hook/useStaleRotations.jsx';
 import useTableView from '../../hook/useTableView.jsx';
 import useRowScale from '../../hook/useRowScale.jsx';
@@ -88,6 +89,12 @@ export default function Registers({ session, establishment = session.establishme
     // rowScale = «la altura de las filas de Mesas», en porcentaje: el deslizador de la barra de herramientas (useRowScale;
     // pedido del usuario). A la tabla solo le llega el número, para no repintarla con un objeto nuevo en cada pintado.
     const rowScale = useRowScale();
+
+    //  Con filas más bajas caben más: tantas filas libres como hagan falta para que la tabla quede igual de llena
+    const { setBlankRows } = store;
+    useEffect(() => {
+        setBlankRows?.(blankRowsFor(rowScale.value));
+    }, [setBlankRows, rowScale.value]);
 
     return (
         <>
