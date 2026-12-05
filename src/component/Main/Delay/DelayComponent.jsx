@@ -5,18 +5,29 @@ import food from '../../../../public/ico/food.svg';
 import tablet from '../../../../public/ico/tablet/tablet.svg';
 import touchTablet from '../../../../public/ico/icons8-panel-táctil-100.png';
 import tiketIco from '../../../../public/ico/icons8-boleto-100.png'
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { showBoxModal } from '../../../store/slices/boxModal.js';
 import { selectProcessRegister } from '../../../store/slices/establishment.js';
-import { DivAttention } from './first_attention/Div_first_attention.jsx';
-import { DelayDish } from './delayDish/DelayDish.jsx';
-import { Divclear } from './clean/DivClear.jsx';
-import { Servises } from './servise/servise.jsx';
-import { TabletDelay } from './tablet/tablet.jsx';
-import TabletTouch from './tabletTouch/tablet_touch.jsx';
-import ErrorTiket from './error_tiket/ErrorTiket.jsx'
-import NoComanda from './no_comanda/NoComanda.jsx'
+
+
+/*  LOS FORMULARIOS DE DEMORAS SE CARGAN CON 'lazy' (pedido del usuario, 2026-12-05, junto con las rutas de App.tsx)
+ *
+ *  Cada uno se descarga la primera vez que se abre, no al arrancar Jarvis. El 'Suspense' de abajo (en el return) los
+ *  espera sin enseñar nada, como el panel de inferencia de RegisterBoard.
+ */
+
+// lazyNamed = «un componente exportado con nombre (export { X }), cargado con lazy»: lazy solo entiende el 'default'
+const lazyNamed = (load, name) => lazy(() => load().then(module => ({ default: module[name] })));
+
+const DivAttention = lazyNamed(() => import('./first_attention/Div_first_attention.jsx'), 'DivAttention');
+const DelayDish = lazyNamed(() => import('./delayDish/DelayDish.jsx'), 'DelayDish');
+const Divclear = lazyNamed(() => import('./clean/DivClear.jsx'), 'Divclear');
+const Servises = lazyNamed(() => import('./servise/servise.jsx'), 'Servises');
+const TabletDelay = lazyNamed(() => import('./tablet/tablet.jsx'), 'TabletDelay');
+const TabletTouch = lazy(() => import('./tabletTouch/tablet_touch.jsx'));
+const ErrorTiket = lazy(() => import('./error_tiket/ErrorTiket.jsx'));
+const NoComanda = lazy(() => import('./no_comanda/NoComanda.jsx'));
 
 
 
@@ -181,7 +192,10 @@ function Delay({ titlesJson, awaitWindow, boxModal, reset, reporteDemora, onRepo
                     </div>
                 )
             }
-            {render(title)}
+            {/*  'Suspense' con 'fallback' vacío: mientras el formulario elegido se descarga no hay nada que enseñar  */}
+            <Suspense fallback={null}>
+                {render(title)}
+            </Suspense>
         </>
     );
 }

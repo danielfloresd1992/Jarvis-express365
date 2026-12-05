@@ -2,14 +2,18 @@ import './index.css';
 import { lazy, Suspense, FC } from 'react';
 import { HashRouter, Routes, Route } from "react-router-dom";
 import "./App.css";
-import { LoginUser } from './routes/form/Form.jsx';
 import { ProtectedRoutes } from './component/ProtetedRouters.jsx';
 import AppInitializer from './component/AppInitializer.jsx';
 import LoadingPage from './component/loanding/loadingPage.jsx';
-const Home = lazy(() => import('@/routes/Home/Home'));
-
-import ModalData from './component/ModalData/ModalData.jsx';
 import BoxModal from './component/BoxModal/BoxModal.jsx';
+
+
+//  TODAS LAS RUTAS SE CARGAN CON 'lazy' (pedido del usuario, 2026-12-05, como los formularios de Demoras): cada pantalla
+//  se descarga al entrar en ella, y mientras tanto su 'Suspense' enseña la barra de carga. LoginUser se exporta con
+//  nombre (export { LoginUser }) y lazy solo entiende el 'default': por eso el .then.
+const LoginUser = lazy(() => import('./routes/form/Form.jsx').then(module => ({ default: module.LoginUser })));
+const Home = lazy(() => import('@/routes/Home/Home'));
+const ModalData = lazy(() => import('./component/ModalData/ModalData.jsx'));
 
 
 
@@ -41,7 +45,14 @@ const App: FC = () => {
                 <div className="App">
                     <Routes>
 
-                        <Route path={'/'} element={<LoginUser />} />
+                        <Route
+                            path={'/'}
+                            element={
+                                <Suspense fallback={<LoadingPage />}>
+                                    <LoginUser />
+                                </Suspense>
+                            }
+                        />
 
 
                         <Route
@@ -58,7 +69,9 @@ const App: FC = () => {
 
                         <Route path={'/ModalData'} element={
                             <ProtectedRoutes>
-                                <ModalData />
+                                <Suspense fallback={<LoadingPage />}>
+                                    <ModalData />
+                                </Suspense>
                             </ProtectedRoutes>
                         }
                         />
