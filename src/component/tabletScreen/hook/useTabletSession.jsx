@@ -1,6 +1,5 @@
 import { useState, useCallback, useEffect, useContext, useMemo } from 'react';
 import { ReactReduxContext } from 'react-redux';
-import { SHIFTS } from '../../../libs/tickets/tableRecords.js';
 import { showBoxModal } from '../../../store/slices/boxModal.js';
 
 import { useEstablishment } from './useEstablishment.jsx';
@@ -24,7 +23,8 @@ import { useTimeServices } from './useTimeServices.jsx';
 import { useDishes } from './useDishes.jsx';
 import { createDishTypes } from '../../../libs/tickets/dishTypes.js';
 import { catalogoDelLocal } from '../../../libs/tickets/catalogoDePlatos.js';
-import { shiftOfTime } from '../../../libs/date_time/operationalDay.js';
+import { useShiftSchedule } from './useShiftSchedule.jsx';
+import { shiftAt, shiftChangeOn, shiftOfOccupies } from '../../../libs/tickets/rotationShift.js';
 
 
 /*  ══════════════════════════════════════════════════════════════════════════════════════
@@ -75,8 +75,9 @@ import { shiftOfTime } from '../../../libs/date_time/operationalDay.js';
  *                                                    { byClient (Mesas), byId (Registros) } (useVerificationMarks)
  *      justVerified                                  Set con las rotaciones de Mesas que Client365 acaba de verificar:
  *                                                    su fila destella unos segundos (y llegó el aviso del sistema)
- *      shift, shiftLocked, toggleShift               el turno con que nacen las rotaciones, si la hora deja
- *                                                    cambiarlo, y cambiarlo
+ *      shift, shiftChange, shiftOf                   el turno de ahora (el bombillo de la barra), a qué hora del
+ *                                                    local empieza hoy el nocturno ('HH:MM'), y el turno de una
+ *                                                    rotación por su Ocupa (rotationShift.js; manda el servidor)
  *      dishTypes                                     el tipo de plato del local: sus opciones y cómo elige la IA
  *                                                    (createDishTypes, en libs/tickets/dishTypes.js)
  *      disconnectTablet, clearRegister,              lo que pasa cuando se pulsa algo (ver abajo)
@@ -84,25 +85,8 @@ import { shiftOfTime } from '../../../libs/date_time/operationalDay.js';
  */
 
 
-// SHIFT_KEY = «dónde se guarda el turno en el equipo»
-const SHIFT_KEY = 'register:shift';
-
-// savedShift = «el turno guardado», o 'day' si no hay ninguno (o el almacenamiento está bloqueado)
-function savedShift() {
-    try {
-        const saved = localStorage.getItem(SHIFT_KEY);
-        return SHIFTS.includes(saved) ? saved : 'day';
-    }
-    catch {
-        return 'day';
-    }
-}
-
-// shiftByClock = «el turno que impone la hora del equipo» (shiftOfTime): 'day' de 08:00:00 hasta antes de las
-// 17:00:00, 'night' de 18:30:00 a 07:00:00 del día siguiente, y null en los dos cambios de turno —de 07:00 a 08:00 y
-// de 17:00 a 18:30—, que es cuando se elige con el toggle (SHIFT_TIMES, en operationalDay.js). toTimeString empieza
-// por la hora local, 'HH:MM:SS'.
-const shiftByClock = (now = new Date()) => shiftOfTime(now.toTimeString().slice(0, 8));
+// SHIFT_CHECK_MS = «cada cuánto se mira si cambió el turno de ahora» (el bombillo de la barra)
+const SHIFT_CHECK_MS = 30_000;
 
 
 function useTabletSession({ onReportDelay, establishmentName, attentionLimit } = {}) {
@@ -155,35 +139,30 @@ function useTabletSession({ onReportDelay, establishmentName, attentionLimit } =
 
     //  ── 3 · EL REGISTRO DE LAS MESAS ──────────────────────────────────────────────────
 
-    // shift = «el turno con que nacen las rotaciones»: 'day' o 'night'. Cada rotación toma el de ese momento al
-    // nacer y se queda con él (stampShift). shiftLocked = «la hora no deja cambiarlo»: el toggle va desactivado.
-    // Empiezan así solo hasta que el efecto de abajo lea lo guardado y mire la hora, al abrir la app.
-    const [shift, setShift] = useState('day');
-    const [shiftLocked, setShiftLocked] = useState(true);
+    //  EL TURNO YA NO SE ELIGE (pedido del usuario, 2026-12-05): lo decide el servidor, por la hora de Ocupa de cada
+    //  rotación y el horario del local (libs/tickets/rotationShift.js). Aquí se sabe al momento con el mismo horario.
+    const schedule = useShiftSchedule(establishment?._id);
 
-    // applyShift = «poner el turno»: el que impone la hora (shiftByClock) o, en los cambios de turno, el que se
-    // pide. Lo deja guardado en el equipo.
-    const applyShift = useCallback((wanted) => {
-        const forced = shiftByClock();
-        const next = forced ?? wanted;
+    // shiftOf = «el turno de una hora en el día de una rotación» ('day', 'night', o null sin hora); sin hora dada, la de
+    // su Ocupa. Con él toma el suyo la rotación que nace o cambia de Ocupa (stampShift), la que se anota a mano en
+    // Registros, y cada toque de gerente por su propia hora (pedido del usuario, 2026-12-05: «al igual que la rotación»)
+    const shiftOf = useCallback((record, time = record?.hourOccupies) => shiftOfOccupies(time, record?.day, schedule), [schedule]);
 
-        setShift(next);
-        setShiftLocked(forced !== null);
-        try { localStorage.setItem(SHIFT_KEY, next); } catch { /* sin almacenamiento, solo dura la sesión */ }
-    }, []);
+    // shift = «el turno de ahora», el del bombillo de la barra (ShiftLamp): el que tendría una rotación con Ocupa en
+    // este momento. Con él nace la que todavía no tiene Ocupa (un pedido para llevar). shiftChange = «a qué hora del
+    // local empieza hoy el nocturno», 'HH:MM'. Se miran cada medio minuto; sin cambios, no se repinta nada.
+    const [shift, setShift] = useState(() => shiftAt(new Date(), null));
+    const [shiftChange, setShiftChange] = useState(() => shiftChangeOn(null));
 
-    //  Al abrir la app lee el turno guardado en el equipo (savedShift) y lo pone, si la hora lo deja: así se
-    //  conserva al cerrar y volver a abrir. Luego vuelve a mirar cada minuto: con la ventana abierta de 17:00 a
-    //  19:00, sin hacerlo el turno se quedaría en diurno —y el toggle bloqueado— pasadas las 18:30.
-    //  applyShift es estable, así que este efecto corre una sola vez.
     useEffect(() => {
-        applyShift(savedShift());
-        const timer = setInterval(() => applyShift(savedShift()), 60_000);
+        const check = () => {
+            setShift(shiftAt(new Date(), schedule));
+            setShiftChange(shiftChangeOn(schedule));
+        };
+        check();
+        const timer = setInterval(check, SHIFT_CHECK_MS);
         return () => clearInterval(timer);
-    }, [applyShift]);
-
-    // toggleShift = «mover el toggle»: pide el otro turno, y applyShift decide si la hora lo deja
-    const toggleShift = useCallback(() => applyShift(shift === 'night' ? 'day' : 'night'), [applyShift, shift]);
+    }, [schedule]);
 
     // clears = «cuántas veces se ha limpiado el registro». Entra en el 'resetKey' del seguimiento:
     // cuando cambia, se lleva por delante lo que esté siguiendo ahora.
@@ -218,6 +197,7 @@ function useTabletSession({ onReportDelay, establishmentName, attentionLimit } =
         orders: tracking.orders,
         simulating: tablet.simulated,
         shift,
+        shiftOf,
         dishTypeOf: dishTypes.fromOrder,
         marks: verificationMarks.byClient,
     });
@@ -343,7 +323,7 @@ function useTabletSession({ onReportDelay, establishmentName, attentionLimit } =
         name, attention, cleaning, attentionOrigin, cleaningOrigin, establishment,
         tablet, ai, cards, reading, tracking, store, savedRotations, linkedNovelties, verificationMarks, justVerified: verifiedNotices.justVerified,
         zoom, drag, capture,
-        shift, shiftLocked, toggleShift, dishTypes,
+        shift, shiftChange, shiftOf, dishTypes,
         disconnectTablet, clearRegister, reportDelay,
     };
 }

@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ReactReduxContext } from 'react-redux';
 import { getRotationsByEstablishment, saveRotation, updateRotation, addRotationTouch, deleteRotationTouch, deleteRotation, addRotationProcess } from '../../../libs/fetch_data/rotationFetching.js';
-import { isTakeOut } from '../../../libs/tickets/tableRecords.js';
+import { isTakeOut, tableNumberOf } from '../../../libs/tickets/tableRecords.js';
 import { localOperationalDay, localClock } from '../../../libs/date_time/operationalDay.js';
 import { recoveredRotation } from '../../../libs/tickets/recoveredRotation.js';
 import { findSavedTicket } from '../../../libs/tickets/savedTickets.js';
@@ -245,8 +245,11 @@ function useSavedRotations({ establishmentName, store }) {
     const editSaved = useCallback((data, id) => {
         if (!id) return;
 
+        // sent = «lo que cambia, con la mesa en minúsculas», como en Mesas (tableNumberOf)
+        const sent = 'tableNumber' in data ? { ...data, tableNumber: tableNumberOf(data.tableNumber) } : data;
+
         // change = «el mismo objeto con el cambio, si es el señalado»
-        const change = (item) => (item._id === id ? { ...item, ...data } : item);
+        const change = (item) => (item._id === id ? { ...item, ...sent } : item);
 
         setEditNotice('');
         setSaved(current => ({
@@ -258,7 +261,7 @@ function useSavedRotations({ establishmentName, store }) {
             })),
         }));
 
-        updateRotation(data, id)
+        updateRotation(sent, id)
             .then(updated => setSaved(current => ({
                 ...current,
                 documents: current.documents.map(rotation => (rotation._id === updated._id ? updated : rotation)),

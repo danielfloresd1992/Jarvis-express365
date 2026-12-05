@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { managerButtons } from './managers.js';
 import RegisterBar from './RegisterBar.jsx';
 import RegisterViewTabs from './RegisterViewTabs.jsx';
-import ShiftToggle from './ShiftToggle.jsx';
+import ShiftLamp from './ShiftLamp.jsx';
 import ClearButton from './ClearButton.jsx';
 import RegisterTotals from './RegisterTotals.jsx';
 import SyncStatus from './SyncStatus.jsx';
@@ -53,7 +53,7 @@ import useRowScale from '../../hook/useRowScale.jsx';
  */
 export default function Registers({ session, establishment = session.establishment }) {
 
-    const { reading, tracking, store, savedRotations, linkedNovelties, verificationMarks, justVerified, attention, cleaning, attentionOrigin, cleaningOrigin, clearRegister, reportDelay, shift, shiftLocked, toggleShift, dishTypes } = session;
+    const { reading, tracking, store, savedRotations, linkedNovelties, verificationMarks, justVerified, attention, cleaning, attentionOrigin, cleaningOrigin, clearRegister, reportDelay, shift, shiftChange, shiftOf, dishTypes } = session;
     const { saved, loadSaved, editNotice, editSaved, addSavedTouch, deleteSavedTouch, deleteSaved, addSavedProcess, isOwnSaved, addRecovered } = savedRotations;
 
     // managers = «los botones de los gerentes del local» (managers.js). Se arman una vez por local: un
@@ -103,8 +103,9 @@ export default function Registers({ session, establishment = session.establishme
             <RegisterBar>
                 <RegisterViewTabs view={view} onChange={setView} />
 
-                {/*  El turno con que nacen las rotaciones: de día o de noche (toggleShift, de la sesión)  */}
-                <ShiftToggle shift={shift} locked={shiftLocked} onToggle={toggleShift} />
+                {/*  El turno de ahora, como un bombillo: solo señala; cada rotación toma el suyo por su Ocupa y
+                     lo fija el servidor con el horario del local (pedido del usuario, 2026-12-05)  */}
+                <ShiftLamp shift={shift} changeAt={shiftChange} />
 
                 {/*  El nombre del local, centrado en el hueco que queda (pedido del usuario)  */}
                 <RegisterEstablishment name={establishment?.name} />
@@ -140,6 +141,7 @@ export default function Registers({ session, establishment = session.establishme
                     managers={managers}
                     onAddRotation={addRecoveredHere}
                     defaultShift={shift}
+                    shiftOf={shiftOf}
                     dishOptions={dishTypes.options}
                 />
             </RegisterTabPanel>

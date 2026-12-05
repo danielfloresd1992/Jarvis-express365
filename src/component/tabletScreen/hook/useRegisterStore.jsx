@@ -40,7 +40,9 @@ import { onReportedDelay } from '../../../libs/tickets/reportedDelay.js';
 // Recibe: { establishmentId   el _id del local: de quién es lo que se guarda
 //           orders            los pedidos que se están siguiendo ahora (useProcessTracking)
 //           simulating        hay una simulación en marcha
-//           shift             el turno del toggle de la barra: con él nacen las rotaciones (stampShift)
+//           shift             el turno de ahora (el bombillo de la barra): con él nace la rotación sin Ocupa (stampShift)
+//           shiftOf           (rotación, hora = su Ocupa) → el turno de esa hora, o null (rotationShift.js, con el horario
+//                             del local): el de la rotación por su Ocupa y el de cada toque por la suya
 //           dishTypeOf        el tipo de plato de un pedido de la IA, con la carta del local (dishTypes.js). Opcional
 //           marks }           lo que dijo Client365 de cada rotación de Mesas (useVerificationMarks: byClient)
 // Devuelve: { records, writeRecord, writeProcess, writeListOpen, addProcess, deleteProcess, clearRecord, closeRecord, addTouch, writeTouch, deleteTouch, clear, setOrderGuard, reapplyOrders, sync, setOnClosed }
@@ -64,7 +66,7 @@ import { onReportedDelay } from '../../../libs/tickets/reportedDelay.js';
 //   clear()                                          vacía el registro entero, menos las que no se pueden quitar
 //   setOrderGuard(guard)                             quién decide si entra un pedido nuevo de la IA: (pedido) => boolean
 //   reapplyOrders()                                  vuelve a pasar los últimos pedidos (tras cambiar lo que decide quien decide)
-function useRegisterStore({ establishmentId, orders, simulating, shift, dishTypeOf, marks = null }) {
+function useRegisterStore({ establishmentId, orders, simulating, shift, shiftOf = null, dishTypeOf, marks = null }) {
 
     const [records, setRecords] = useState(() => withBlankRows([]));
 
@@ -83,9 +85,11 @@ function useRegisterStore({ establishmentId, orders, simulating, shift, dishType
     const establishmentRef = useRef(establishmentId);
     const simulatingRef = useRef(simulating);
     const shiftRef = useRef(shift);
+    const shiftOfRef = useRef(shiftOf);
     establishmentRef.current = establishmentId;
     simulatingRef.current = simulating;
     shiftRef.current = shift;
+    shiftOfRef.current = shiftOf;
 
     // marksRef = «qué verificó Client365 de cada rotación»: con ello se sabe qué quedó fijo (lockFor)
     const marksRef = useRef(marks);
@@ -103,9 +107,11 @@ function useRegisterStore({ establishmentId, orders, simulating, shift, dishType
     // lo que no se puede cambiar se queda como estaba (keepLocked). 'trusted': viene de la API, y eso ya vale.
     const commit = useCallback((next, trusted = false) => {
         const allowed = trusted ? next : keepLocked(recordsRef.current, next, lockFor);
-        //  La que acaba de nacer toma el turno, y el equipo donde nace: solo si nace AQUÍ. Lo que llega de la API
-        //  ('trusted') trae el suyo, o ninguno (de antes del campo), y ponerle este haría que este equipo se la quedara.
-        const shifted = stampShift(recordsRef.current, allowed, shiftRef.current);
+        //  El turno: el de su Ocupa a la que nace o cambia de Ocupa aquí, y el de cada toque por su hora (stampShift). Lo
+        //  que llega de la API ('trusted') trae el que decidió el servidor, y ese no se toca: solo se pone a lo que llega
+        //  sin él. El equipo donde nace, solo si nace AQUÍ: lo que llega de la API trae el suyo, o ninguno (de antes del
+        //  campo), y ponerle este haría que este equipo se la quedara.
+        const shifted = stampShift(recordsRef.current, allowed, shiftRef.current, shiftOfRef.current, { trusted });
         const withBlanks = withBlankRows(trusted ? shifted : stampDevice(recordsRef.current, shifted, deviceId()), blankCountRef.current);
         if (withBlanks === recordsRef.current) return;
 

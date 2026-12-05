@@ -1,5 +1,5 @@
 import { localClock } from '../../../../libs/date_time/operationalDay.js';
-import { finalMark, isVerified, touchChangesOf, personName, markTitle, VERIFIED_NOTE } from '../../../../libs/tickets/verificationMarks.js';
+import { finalMark, isVerified, touchChangesOf, personName, markTitle, VERIFIED_NOTE, UNCONFIRMED_NOTE } from '../../../../libs/tickets/verificationMarks.js';
 import { groupTouches } from './managers.js';
 import { Chevron } from './RegisterSavedToggle.jsx';
 import VerifierMark from './VerifierMark.jsx';
@@ -17,8 +17,8 @@ import LockIcon from './LockIcon.jsx';
  *      el DETALLE (se despliega bajo la fila, como «Edición»): cada verificación con quién, a qué hora y qué dijo, y
  *          cada toque que miró: recuperado del video, no está o sí está, con quién y a qué hora
  *
- *  Una rotación que la verificación ya marcó está BLOQUEADA (isVerified): no se corrige (lo hace RegisterSavedRow; la
- *  API también lo rechaza). El candado lo dice.
+ *  Una rotación que la última verificación CONFIRMÓ está BLOQUEADA (isVerified): su mesa y Ocupa no se corrigen (lo hace
+ *  RegisterSavedRow; la API también lo rechaza). El candado lo dice. Si la última dijo que no está, se corrigen.
  */
 
 
@@ -50,8 +50,10 @@ export default function RegisterSavedVerification({ entry, open, onToggle }) {
     //  Sin nada de la verificación todavía
     if (!mark && touchMarks === 0) return <span title='La verificación todavía no la ha mirado'>-</span>;
 
+    //  Confirmada: su mesa y Ocupa, fijas. Que no está: se corrigen. Sin marca de la rotación: solo miró sus toques.
     const locked = isVerified(entry);
-    const title = [locked ? VERIFIED_NOTE : 'La verificación ya miró sus toques, la rotación todavía no', markTitle(entry)].filter(Boolean).join(' · ');
+    const state = locked ? VERIFIED_NOTE : mark ? UNCONFIRMED_NOTE : 'La verificación ya miró sus toques, la rotación todavía no';
+    const title = [state, markTitle(entry)].filter(Boolean).join(' · ');
 
     return (
         <button

@@ -1,5 +1,5 @@
 import { localClock } from '../date_time/operationalDay.js';
-import { VERIFIED_NOTE } from './rotationLocks.js';
+import { VERIFIED_NOTE, UNCONFIRMED_NOTE, isConfirmed } from './rotationLocks.js';
 
 
 /*  QUIÉN VERIFICÓ CADA ROTACIÓN Y CADA TOQUE DE MESAS
@@ -15,7 +15,8 @@ import { VERIFIED_NOTE } from './rotationLocks.js';
  *      first / second = { status, pass, at, by: { _id, name, surName, img } } | null
  *
  *  Aquí se ordenan por rotación —de Mesas por su clientId (indexMarks), de Registros por su _id (indexMarksById)—, para
- *  que cada fila encuentre la suya. En Registros, una rotación ya verificada queda bloqueada (isVerified), y su columna
+ *  que cada fila encuentre la suya. En Registros, la mesa y Ocupa de una rotación que la última verificación confirmó
+ *  quedan fijas (isVerified), una que ya marcó no se borra (isMarked), y su columna
  *  «Verificación» dice qué toques recuperó o negó la verificación (touchChangesOf). Todo es puro.
  */
 
@@ -54,13 +55,20 @@ export const indexMarks = (verifications) => indexBy(verifications, item => item
 export const indexMarksById = (verifications) => indexBy(verifications, (item, kind) => item?.[kind]);
 
 
-// isVerified = «la verificación ya dijo algo de esta rotación» (está o no está, en la 1 o en la 2): su mesa, su Ocupa
-// y los toques que marcó quedan fijos, en Mesas y en Registros (rotationLocks.js; pedido del usuario, 2026-11-29; la
-// API también lo rechaza)
-export const isVerified = (entry) => Boolean(entry?.mark);
+// isVerified = «la última verificación confirmó esta rotación» (dijo que está en el video): su mesa y su Ocupa quedan
+// fijas, en Mesas y en Registros (rotationLocks.js; la API también lo rechaza). Si la última dijo que no está —no
+// coincide—, se pueden corregir (pedido del usuario, 2026-12-05).
+export const isVerified = (entry) => isConfirmed(entry?.mark);
 
-// VERIFIED_NOTE = «por qué no se cambia lo verificado», dicho al operador (rotationLocks.js)
-export { VERIFIED_NOTE };
+// isMarked = «la verificación ya dijo algo de esta rotación» (está o no está, en la 1 o en la 2): ya no se borra, porque
+// la verificación la cuenta (la API responde 409: removalProblem)
+export const isMarked = (entry) => Boolean(entry?.mark);
+
+// isConfirmed = «esta marca dice que está en el video» (rotationLocks.js): un toque así queda fijo
+export { isConfirmed };
+
+// VERIFIED_NOTE / UNCONFIRMED_NOTE = «por qué no se cambia lo verificado» y «por qué esta sí» (rotationLocks.js)
+export { VERIFIED_NOTE, UNCONFIRMED_NOTE };
 
 // touchChangesOf = «qué cambió la verificación en los toques de una rotación»: { added, denied }, los _id (o ids de
 // Mesas) de los toques que recuperó del video y de los que dijo que no están

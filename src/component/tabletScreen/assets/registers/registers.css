@@ -486,79 +486,80 @@
 }
 
 
-/*  EL TURNO (ShiftToggle): un interruptor de día y de noche, junto a las pestañas y con su mismo fondo.
-    Monocromo e invertido: de día el carril es blanco y la bolita, en tinta, lleva el sol; de noche el
-    carril se vuelve tinta y la bolita, blanca, se desliza a la luna. El dibujo que no manda queda
-    apagado. Las medidas cuadran a mano: carril de 52 × 26, bolita de 22 a 2 px del borde, y cada icono
-    de 14 centrado en la bolita cuando está debajo (6 + 7 = 2 + 11).  */
-.register-shift {
+/*  EL TURNO DE AHORA (ShiftLamp): un bombillo, no un botón. Junto a las pestañas y con su mismo fondo.
+    De día está encendido: un círculo en ocre con el sol blanco y un halo cálido alrededor. De noche se apaga:
+    el círculo en tinta con la luna clara y sin halo. El cambio se funde despacio, como una luz que baja.
+    No tiene cursor de mano ni reacciona al ratón: solo informa.  */
+.register-lamp {
     display: inline-flex;
     align-items: center;
     gap: 8px;
     height: 32px;
-    padding: 0 12px 0 3px;
-    border: 0;
+    padding: 0 12px 0 5px;
     border-radius: 7px;
     background: var(--color-jx-regla);
     color: var(--color-jx-tinta);
     font-size: 12px;
     font-weight: 600;
+    cursor: default;
+    user-select: none;
 }
 
-.register-shift:hover:not(:disabled) { background: color-mix(in srgb, var(--color-jx-tinta) 6%, var(--color-jx-regla)); }
-
-/*  Fijo por la hora (fuera de los cambios de turno): se sigue leyendo entero, porque dice el turno que
-    corre, pero no invita a pulsarlo.  */
-.register-shift:disabled { cursor: not-allowed; }
-.register-shift:disabled .register-shift__track { opacity: 0.75; }
-
-.register-shift__track {
-    position: relative;
+.register-lamp__bulb {
     flex: none;
-    width: 52px;
-    height: 26px;
-    border-radius: 13px;
-    background: #ffffff;
-    box-shadow: inset 0 0 0 1px var(--color-jx-regla2);
-    transition: background 0.25s ease, box-shadow 0.25s ease;
-}
-
-.register-shift__thumb {
-    position: absolute;
-    top: 2px;
-    left: 2px;
+    display: inline-grid;
+    place-items: center;
     width: 22px;
     height: 22px;
     border-radius: 50%;
+    transition: background 0.6s ease, box-shadow 0.6s ease, color 0.6s ease;
+}
+
+.register-lamp__label { min-width: 58px; text-align: left; }
+
+/*  Encendido: diurno  */
+.register-lamp--day .register-lamp__bulb {
+    background: var(--color-jx-ocre);
+    color: #ffffff;
+    box-shadow:
+        0 0 0 3px color-mix(in srgb, var(--color-jx-ocre) 28%, transparent),
+        0 0 10px 2px color-mix(in srgb, var(--color-jx-ocre) 45%, transparent);
+}
+
+/*  Apagado: nocturno  */
+.register-lamp--night .register-lamp__bulb {
     background: var(--color-jx-tinta);
-    box-shadow: 0 1px 3px rgb(47 42 30 / 0.3);
-    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), background 0.25s ease;
+    color: var(--color-jx-regla);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, #ffffff 12%, transparent);
 }
-
-.register-shift__icon {
-    position: absolute;
-    top: 6px;
-    transition: color 0.25s ease;
-}
-
-.register-shift__icon--sun  { left: 6px;  color: #ffffff; }
-.register-shift__icon--moon { right: 6px; color: var(--color-jx-tinta4); }
-
-.register-shift__label { min-width: 58px; text-align: left; }
-
-/*  De noche: el carril en tinta, la bolita blanca sobre la luna  */
-.register-shift--night .register-shift__track { background: var(--color-jx-tinta); box-shadow: none; }
-.register-shift--night .register-shift__thumb { transform: translateX(26px); background: #ffffff; }
-.register-shift--night .register-shift__icon--sun  { color: var(--color-jx-tinta3); }
-.register-shift--night .register-shift__icon--moon { color: var(--color-jx-tinta); }
-
-.register-shift:focus-visible { outline: 2px solid var(--color-jx-verde-barra); outline-offset: 1px; }
 
 @media (prefers-reduced-motion: reduce) {
-    .register-shift__track,
-    .register-shift__thumb,
-    .register-shift__icon { transition: none; }
+    .register-lamp__bulb { transition: none; }
 }
+
+/*  EL TURNO DE CADA ROTACIÓN (ShiftMark), propuesta «C»: un sol o una luna del tamaño de la letra, pegado a la
+    izquierda de la hora de Ocupa. Flota (la hora sigue centrada) y no recibe el ratón salvo para su aviso. El sol en
+    el ocre de texto y la luna en tinta suave: se distinguen por la forma, y los dos pasan 3:1 sobre la celda.
+    Mientras se corrige la hora a mano, se esconde.  */
+.register-shift-mark {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    font-family: var(--font-mono, ui-monospace, Consolas, monospace);
+    line-height: 0;
+    cursor: default;
+}
+
+.register-shift-mark svg { width: 0.85em; height: 0.85em; }
+
+.register-shift-mark--day   { color: var(--color-jx-ocre-texto); }
+.register-shift-mark--night { color: var(--color-jx-tinta3); }
+
+div:has(input) > .register-shift-mark { display: none; }
+
+/*  En los toques: en su sitio, al final de la celda del orden (su margen lo empuja contra la hora)  */
+.register-shift-mark--inline { position: static; transform: none; margin-left: auto; }
 
 /*  LIMPIAR (ClearButton), propuesta «B · Medidores»: una tecla con relieve, como las de los gerentes, con la
     papelera en rojo porque no se puede deshacer. Se llena de rojo suave al pasar el ratón y se hunde al
@@ -1024,10 +1025,9 @@
 
 .register-touch-line:hover { background: var(--color-jx-tarjeta); }
 
-.register-touch-line__order { padding-left: 38px; font-size: 12px; color: var(--color-jx-tinta2); }
-
-/*  El orden del toque con, al lado, quién lo verificó (VerifierMark)  */
-.register-touch-line__order--marked { display: inline-flex; align-items: center; gap: 7px; }
+/*  El orden del toque con, al lado, quién lo verificó (VerifierMark) y, al final, el sol o la luna de su turno
+    (ShiftMark), pegado a la hora del toque  */
+.register-touch-line__order { display: flex; align-items: center; gap: 7px; padding-left: 38px; font-size: 12px; color: var(--color-jx-tinta2); }
 .register-touch-line__time { height: 100%; font-size: 12px; color: var(--color-jx-tinta); cursor: pointer; }
 
 .register-touch-line__lasted {
@@ -1725,33 +1725,28 @@
 .register-new-time:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-jx-regla2) 50%, var(--color-jx-tinta3)); }
 .register-new-time:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--color-jx-verde-barra); }
 
-/*  El turno: dos botones en un carril, el elegido en blanco con su borde.  */
+/*  El turno: una etiqueta, no un botón (sale de la Ocupa). De día, con el sol en ocre, como el bombillo
+    encendido; de noche, en tinta, con la luna.  */
 .register-new-shift {
-    display: inline-flex;
-    padding: 2px;
-    border-radius: 7px;
-    background: var(--color-jx-hundido);
-}
-
-.register-new-shift button {
     display: inline-flex;
     align-items: center;
     gap: 5px;
     height: 24px;
     padding: 0 9px;
     border-radius: 5px;
-    color: var(--color-jx-tinta2);
+    background: var(--color-jx-ocre-suave);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-jx-ocre) 45%, transparent);
+    color: var(--color-jx-ocre-texto);
     font-size: 12px;
     font-weight: 600;
+    cursor: default;
 }
 
-.register-new-shift button[aria-pressed='true'] {
-    background: var(--color-jx-tarjeta);
-    color: var(--color-jx-tinta);
-    box-shadow: 0 0 0 1px var(--color-jx-regla2), 0 1px 2px rgb(47 42 30 / 0.08);
+.register-new-shift--night {
+    background: var(--color-jx-tinta);
+    box-shadow: none;
+    color: var(--color-jx-regla);
 }
-
-.register-new-shift button:focus-visible { outline: 2px solid var(--color-jx-verde-barra); outline-offset: 1px; }
 
 /*  Cancelar, discreto; Guardar, en verde.  */
 .register-new-cancel,

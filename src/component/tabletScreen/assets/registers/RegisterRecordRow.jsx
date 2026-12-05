@@ -18,6 +18,7 @@ import RegisterTouchList from './RegisterTouchList.jsx';
 import TouchToggle from './TouchToggle.jsx';
 import SaveRecordButton from './SaveRecordButton.jsx';
 import VerifierMark from './VerifierMark.jsx';
+import ShiftMark from './ShiftMark.jsx';
 import { missingForPreparation, isPreparationLate } from './PreparationAlert.jsx';
 import { authorshipTitle } from '../../../../libs/tickets/rotationSync.js';
 import { lockOf, canChange, fixedFor, isProtected, FREE } from '../../../../libs/tickets/rotationLocks.js';
@@ -182,8 +183,8 @@ function RegisterRecordRow({ record, liveByKey, attentionLimit, cleaningLimit, a
         processCountRef.current = record.process.length;
     }, [takeOut, record.process.length]);
 
-    // lock = «lo que la verificación dejó fijo en esta rotación» (lockOf, en rotationLocks.js): verificada, su mesa, su
-    // Ocupa y los toques marcados. Una fila libre, nada.
+    // lock = «lo que la verificación dejó fijo en esta rotación» (lockOf, en rotationLocks.js): si la última verificación
+    // la confirmó, su mesa y su Ocupa, y los toques que confirmó. Lo que dijo que no está se corrige. Una fila libre, nada.
     const lock = useMemo(() => (record.date ? lockOf({ entry: verification }) : FREE), [record.date, verification]);
 
     // write = «anotar un dato de esta rotación», o nada si ese dato no se puede cambiar (la celda queda de solo lectura)
@@ -679,9 +680,11 @@ function RegisterRecordRow({ record, liveByKey, attentionLimit, cleaningLimit, a
                             {/*  OCUPA. Si la mesa espera la primera atención más de lo que dice el local (lo mira el
                                  bucle de la rotación, 'loop'), sale el triángulo de aviso a la derecha. Enviado el
                                  aviso ('firstAttentionWarning'), en su lugar queda la bandera amarilla: en blanco sobre
-                                 la celda verde si se aprobó, y la X para enviar otro si se invalidó.  */}
+                                 la celda verde si se aprobó, y la X para enviar otro si se invalidó. Pegado a la
+                                 izquierda de la hora, el sol o la luna de su turno (ShiftMark, propuesta «C»).  */}
                             <WrapperCell classStyles={`relative ${waitingLook(attentionWaiting, Boolean(record.firstAttentionWarning), attentionWarningApproved)} ${fixedFor(lock, 'hourOccupies') ? 'register-cell--fixed' : ''}`} titulo={fixedFor(lock, 'hourOccupies') || undefined}>
                                 <WrapperText value={record.hourOccupies} updateValue={write('hourOccupies')} row={record.id} col='hourOccupies' />
+                                <ShiftMark shift={record.shift} time={record.hourOccupies} />
                                 {
                                     record.firstAttentionWarning
                                         ? <WarnedFlag kind='primera atención' novelty={linked.firstAttentionWarning} white={attentionWarningApproved} onResend={resendWarning('primera atención')} />

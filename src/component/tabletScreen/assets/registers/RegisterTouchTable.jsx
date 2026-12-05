@@ -3,7 +3,8 @@ import { WrapperText } from '../../../cells/GridCells.jsx';
 import { groupTouches } from './managers.js';
 import { touchDurationSeconds, formatDuration } from '../../../../libs/date_time/touchFinish.js';
 import VerifierMark from './VerifierMark.jsx';
-import { VERIFIED_NOTE } from '../../../../libs/tickets/rotationLocks.js';
+import ShiftMark from './ShiftMark.jsx';
+import { VERIFIED_NOTE, isConfirmed } from '../../../../libs/tickets/rotationLocks.js';
 
 
 /*  LA TABLA DE LOS TOQUES DE UNA ROTACIÓN: Inicio, Fin y lo que duró cada uno
@@ -24,6 +25,9 @@ import { VERIFIED_NOTE } from '../../../../libs/tickets/rotationLocks.js';
  *  Un toque recuperado (recovered: true: se apuntó después, en Registros) va en gris.
  *
  *  En Mesas, junto al orden de cada toque, la foto de quien lo verificó en Client365 ('marks', VerifierMark).
+ *
+ *  Y al final de esa celda, pegado a la hora del toque, el sol o la luna de su turno (ShiftMark, como el de la Ocupa
+ *  de la rotación): sale de la hora del toque y lo fija el servidor. Sin turno, no sale.
  *
  *  Su aspecto va en las clases 'register-touch-…' de registers.css; los colores de fondo, en '--touch-card', que
  *  pone cada lista.
@@ -76,8 +80,9 @@ const byId = (touch) => touch.id;
  *  @param {string}   emptyText  lo que se lee sin toques
  *  @param {Map}      marks      opcional. Quién verificó cada toque en Client365: id del toque → { mark, first, second }
  *                               (indexMarks, en libs/tickets/verificationMarks.js). Su foto va junto a su orden.
- *  @param {boolean}  lockMarked opcional. El toque que Client365 ya marcó no se corrige ni se quita (pedido del usuario,
- *                               2026-11-29; rotationLocks.js): sin doble clic ni papelera, y lo dice al pasar el ratón
+ *  @param {boolean}  lockMarked opcional. El toque que la última verificación confirmó no se corrige ni se quita (pedido
+ *                               del usuario, 2026-11-29; rotationLocks.js): sin doble clic ni papelera, y lo dice al pasar
+ *                               el ratón. El que dijo que no está, sí (2026-12-05).
  *  @param {node}     children   lo que va justo debajo de la cabecera de columnas (en Mesas, la fila manual)
  */
 export default function RegisterTouchTable({ touches, managers, idOf = byId, onWrite, onDelete, emptyText = 'Todavía no hay toques en esta mesa', marks = null, lockMarked = false, children }) {
@@ -124,8 +129,9 @@ export default function RegisterTouchTable({ touches, managers, idOf = byId, onW
                                 const id = idOf(touch);
                                 const recovered = touch.recovered === true;
 
-                                // fixed = «Client365 ya marcó este toque»: queda como está (lockMarked)
-                                const fixed = lockMarked && Boolean(id && marks?.get(id)?.mark);
+                                // fixed = «la última verificación confirmó este toque» (está en el video): queda como está
+                                // (lockMarked). Si dijo que no está, se corrige (pedido del usuario, 2026-12-05).
+                                const fixed = lockMarked && Boolean(id) && isConfirmed(marks?.get(id)?.mark);
 
                                 // write = «corregir esta hora», solo si el toque tiene id, la lista deja corregir y no está fijo
                                 const write = (field) => (id && onWrite && !fixed ? (value) => onWrite(id, field, value) : undefined);
@@ -136,9 +142,10 @@ export default function RegisterTouchTable({ touches, managers, idOf = byId, onW
                                         className={`register-touch-grid register-touch-line ${recovered ? 'register-touch-line--recovered' : ''} ${fixed ? 'register-touch-line--fixed' : ''}`}
                                         title={fixed ? VERIFIED_NOTE : recovered ? 'Toque recuperado: se apuntó después, en Registros' : undefined}
                                     >
-                                        <span className={`register-touch-line__order ${marks?.get(id) ? 'register-touch-line__order--marked' : ''}`}>
+                                        <span className='register-touch-line__order'>
                                             {index + 1}.º
                                             {id && marks?.get(id) && <VerifierMark entry={marks.get(id)} />}
+                                            <ShiftMark shift={touch.shift} time={touch.hourTouch} inline of='toque' />
                                         </span>
 
                                         <span className='register-touch-line__time' title={write('hourTouch') ? 'Doble clic para corregir la hora del toque' : undefined}>

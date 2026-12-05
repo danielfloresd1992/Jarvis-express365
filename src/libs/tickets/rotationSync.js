@@ -41,6 +41,11 @@ const LOCAL_ONLY = [...OPEN_LISTS, 'row'];
 // Caracas: si contara en la firma, cada eco suyo parecería un cambio y la rotación subiría y bajaría sin parar.
 const UNSIGNED = ['day'];
 
+// unsignedTouch = «un toque sin lo que viaja pero no es un cambio»: su turno (shift). Lo calcula Mesas por la hora del
+// toque y lo decide el servidor; si el servidor piensa otra cosa, lo dice con `held` y Mesas lo adopta. Y una API sin
+// desplegar no lo guarda: si contara en la firma, cada eco suyo sin turno parecería un cambio, como el día (UNSIGNED).
+const unsignedTouch = (touch) => Object.fromEntries(Object.entries(touch).filter(([field]) => field !== 'shift'));
+
 // NOVELTY_FIELDS = «los campos de la rotación que apuntan a una novedad»: sus demoras y sus avisos
 const NOVELTY_FIELDS = [...Object.values(DELAY_FIELDS), ...Object.values(WARNING_FIELDS)];
 
@@ -75,7 +80,10 @@ const dayOfServer = (rotation) => {
 
 // syncSignature = «la firma de una rotación»: la misma si no cambió nada que se suba. Desplegar o plegar una lista
 // no la cambia.
-export const syncSignature = (record) => JSON.stringify(shareable(record));
+export const syncSignature = (record) => {
+    const copy = shareable(record);
+    return JSON.stringify({ ...copy, touch: (copy.touch ?? []).map(unsignedTouch) });
+};
 
 
 // toSyncBody = «el cuerpo de PUT /rotation/client=<id>»: la rotación entera, con su local, su estado ('open' o
@@ -137,6 +145,7 @@ export function fromServerRotation(rotation) {
         hourTouch: String(touch?.hourTouch ?? ''),
         hourTouchFinish: String(touch?.hourTouchFinish ?? ''),
         createdAt: touch?.createdAt ? new Date(touch.createdAt).toISOString() : null,
+        shift: SHIFTS.includes(touch?.shift) ? touch.shift : null,   //  el que decidió el servidor; sin él, Mesas lo calcula (stampShift)
     }));
 
     return record;

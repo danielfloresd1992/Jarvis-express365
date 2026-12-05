@@ -79,9 +79,10 @@ export function atOperationalTime(day, time) {
 }
 
 
-// SHIFT_TIMES = «las horas de los turnos», 'HH:MM': cuándo empieza el diurno, cuándo deja de estar fijo (desde ahí se
-// puede pasar al nocturno con el toggle de Mesas; pedido del usuario: desde las 17:00, antes las 17:30), cuándo
-// empieza el nocturno fijo y cuándo termina. Las lee también el toggle (ShiftToggle) para explicarlo.
+// SHIFT_TIMES = «las horas de los turnos», 'HH:MM': cuándo empieza el diurno, cuándo deja de estar fijo, cuándo empieza
+// el nocturno fijo y cuándo termina. Desde 2026-12-05 el turno de las rotaciones ya no sale de aquí sino del horario del
+// local (libs/tickets/rotationShift.js, y lo fija el servidor): esto queda solo para shiftOfTime, el turno de reserva de
+// las rotaciones viejas que no traen el suyo.
 export const SHIFT_TIMES = { dayStarts: '08:00', dayEnds: '17:00', nightStarts: '18:30', nightEnds: '07:00' };
 
 // secondsOfClock = «una hora 'HH:MM' en segundos desde las 00:00»

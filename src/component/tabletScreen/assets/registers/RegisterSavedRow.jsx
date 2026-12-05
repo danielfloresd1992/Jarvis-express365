@@ -13,7 +13,7 @@ import RegisterSavedProcesses from './RegisterSavedProcesses.jsx';
 import RegisterSavedTouches from './RegisterSavedTouches.jsx';
 import RegisterSavedChanges from './RegisterSavedChanges.jsx';
 import RegisterSavedVerification, { RegisterSavedVerificationDetail } from './RegisterSavedVerification.jsx';
-import { isVerified } from '../../../../libs/tickets/verificationMarks.js';
+import { isVerified, isMarked } from '../../../../libs/tickets/verificationMarks.js';
 import { VERIFIED_FIELDS, VERIFIED_NOTE } from '../../../../libs/tickets/rotationLocks.js';
 
 
@@ -159,10 +159,12 @@ export default function RegisterSavedRow({ rotation, attentionLimit, cleaningLim
     const processCount = rotation.process?.length ?? 0;
     const touchCount = rotation.touch?.length ?? 0;
 
-    // verified = «la verificación de turno ya la marcó» (está o no está, en la 1 o en la 2): su mesa, su Ocupa y los
-    // toques que marcó quedan fijos, y ya no se borra (pedido del usuario, 2026-11-29; antes, desde el 2026-11-28,
-    // quedaba entera. La API también lo rechaza con 423)
+    // verified = «la última verificación la confirmó» (está en el video): su mesa, su Ocupa y los toques confirmados
+    // quedan fijos (pedido del usuario, 2026-11-29; la API también lo rechaza con 423). Si dijo que no está —no
+    // coincide—, se corrigen (pedido del usuario, 2026-12-05).
+    // marked = «la verificación ya dijo algo de ella», confirmada o no: ya no se borra (la API responde 409)
     const verified = isVerified(verification);
+    const marked = isMarked(verification);
 
     // fixedNote = «por qué este dato no se cambia» ('' si se puede): de una verificada, su mesa y su Ocupa
     const fixedNote = (field) => (verified && VERIFIED_FIELDS.includes(field) ? VERIFIED_NOTE : '');
@@ -306,10 +308,10 @@ export default function RegisterSavedRow({ rotation, attentionLimit, cleaningLim
                 <RegisterSavedVerification entry={verification} open={open === 'verificacion'} onToggle={() => toggle('verificacion')} />
             </div>
 
-            {/*  La papelera: solo en las que guardó quien usa la app (onDelete), y no en una ya verificada.  */}
+            {/*  La papelera: solo en las que guardó quien usa la app (onDelete), y no en una que la verificación ya marcó.  */}
             <div className='register-saved-cell register-saved-cell--cycle'>
                 {
-                    onDelete && !verified && (
+                    onDelete && !marked && (
                         <button
                             type='button'
                             className='register-touch-delete'

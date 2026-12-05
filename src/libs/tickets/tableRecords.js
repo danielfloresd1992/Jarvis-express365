@@ -8,12 +8,12 @@
  *
  *      [{
  *          date,                 cuándo se abrió el registro de la mesa (una Date)
- *          tableNumber,          la mesa: puede llevar letras ('B3') o, sin mesa, el ticket ('#91')
+ *          tableNumber,          la mesa: puede llevar letras, en minúscula ('b3'), o, sin mesa, el ticket ('#91')
  *          takeOut,              pedido para llevar: la mesa es un '#ticket'. Una rotación hueca, que solo
  *                                contiene el proceso: no lleva horas de la mesa ni toques. Sale de tableNumber
  *                                cada vez que cambia, nunca se escribe a mano (withTable)
- *          shift,                el turno: 'day' o 'night' (SHIFTS). Se le pone al nacer, con el del
- *                                toggle de la barra (stampShift), y ya no cambia. null en las de antes
+ *          shift,                el turno: 'day' o 'night' (SHIFTS). Sale de su hora de Ocupa con el horario
+ *                                del local, y manda el servidor (stampShift, rotationShift.js). null en las de antes
  *          hourOccupies,         'HH:MM:SS'  se ocupa
  *          hourFirstAttention,   'HH:MM:SS'  primera atención
  *          process: [{
@@ -142,7 +142,8 @@ export function createRecord(fields = {}) {
         process: [],
         breakUp: '',
         tableCleaning: '',
-        touch: [],      //  los toques de gerente: [{ id (UUIDv4), ref (ObjectId del gerente), name, hourTouch 'HH:MM:SS', hourTouchFinish, createdAt }]
+        touch: [],      //  los toques de gerente: [{ id (UUIDv4), ref (ObjectId del gerente), name, hourTouch 'HH:MM:SS', hourTouchFinish, createdAt, shift }]
+                        //  shift: el turno del toque, 'day' o 'night', por SU hora (stampShift); manda el servidor
                         //  hourTouchFinish: cuándo terminó el toque, 'HH:MM:SS': de 5 segundos a un minuto después de
                         //  hourTouch, al azar (libs/date_time/touchFinish.js). '' en los de antes de existir.
                         //  createdAt: de uso interno, el momento en que se creó el toque (ISO). No se ve ni se edita:
@@ -182,8 +183,16 @@ const isTicketPlaceholder = (tableNumber) => String(tableNumber ?? '').trim().st
 // 'takeOut'); a una guardada antes de que la API diera el campo le falta, y entonces lo dice su '#ticket'.
 export const isTakeOut = (record) => record?.takeOut ?? isTicketPlaceholder(record?.tableNumber);
 
-// withTable = «la rotación con esta mesa». takeOut va siempre con ella: así no se pueden contradecir.
-const withTable = (record, tableNumber) => ({ ...record, tableNumber, takeOut: isTicketPlaceholder(tableNumber) });
+// tableNumberOf = «la mesa como se guarda»: con sus letras en minúscula, 'B3' → 'b3' (pedido del usuario, 2026-12-05).
+// Las cifras y el '#' no cambian. La usan Mesas (withTable: a mano, la lectura de la IA y las anotadas en Registros) y
+// la corrección de una guardada (editSaved). Lo que ya estaba guardado en mayúscula se queda así: sameTable no distingue.
+export const tableNumberOf = (tableNumber) => String(tableNumber ?? '').toLowerCase();
+
+// withTable = «la rotación con esta mesa», en minúsculas (tableNumberOf). takeOut va siempre con ella: así no se pueden contradecir.
+const withTable = (record, tableNumber) => {
+    const table = tableNumberOf(tableNumber);
+    return { ...record, tableNumber: table, takeOut: isTicketPlaceholder(table) };
+};
 
 // ticketOfTable = «el número de ticket de una mesa para llevar»: '#14' → '14'. '' si no es un '#' seguido de cifras.
 const ticketOfTable = (tableNumber) => String(tableNumber ?? '').trim().match(/^#\s*(\d+)$/)?.[1] ?? '';
@@ -510,31 +519,78 @@ function updateFromTablet(record, key, fromTablet) {
 }
 
 
-/*  stampShift = «a las rotaciones que acaban de nacer, el turno de ahora»
+/*  stampShift = «el turno de las rotaciones que acaban de nacer, el de las que cambian de Ocupa, y el de sus toques»
  *
- *  Una rotación nace cuando recibe su fecha: la primera vez que se le escribe algo, o cuando la IA abre una
- *  nueva. En ese momento toma el turno del toggle de la barra (ShiftToggle), y con ese se queda: cambiar el
- *  toggle después solo cuenta para las que nazcan desde entonces. Las que ya tenían fecha —también las que
- *  vuelven de lo guardado sin turno, de antes de existir— no se tocan.
+ *  El turno sale de la hora y del horario del local, y quien manda es el servidor (pedido del usuario, 2026-12-05;
+ *  libs/tickets/rotationShift.js). Aquí se pone al momento, para no esperar a la API:
  *
- *  Recibe: previous (la lista de antes del cambio), next (la de después) y shift ('day' | 'night').
- *  Devuelve next, la MISMA si ninguna acaba de nacer.
+ *      · la rotación que nace (recibe su fecha: la primera vez que se le escribe algo, o cuando la IA abre una nueva)
+ *        toma el de su Ocupa si ya la tiene, y si no el de ahora (el del bombillo de la barra, ShiftLamp)
+ *      · la que cambia de Ocupa toma el de su Ocupa nueva
+ *      · cada TOQUE de gerente, igual que la rotación pero con SU hora (hourTouch): el que nace, el que cambia de hora y
+ *        el que todavía no tiene turno (de antes del campo, o que llegó de una API que no lo guarda). Sin hora que
+ *        decida, el de su rotación. Un toque de las 17:10 en una mesa de las 16:50 es nocturno.
+ *
+ *  Las demás no se tocan: tampoco las rotaciones que vuelven de lo guardado sin turno, de antes de existir.
+ *
+ *  Recibe: previous (la lista de antes del cambio), next (la de después), shift (el turno de ahora: 'day' | 'night'),
+ *  shiftOf, opcional: (rotación, hora = su Ocupa) → el turno de esa hora en el día de la rotación, o null sin hora; y
+ *  { trusted }: lo que llega de la API, que ya trae lo que decidió el servidor. Entonces solo se le pone turno a lo que
+ *  llega sin él (la rotación que nace sin turno, y los toques sin turno), nunca se cambia el que trae.
+ *  Devuelve next, la MISMA si no cambia ninguna.
  */
-export function stampShift(previous, next, shift) {
+export function stampShift(previous, next, shift, shiftOf = null, { trusted = false } = {}) {
 
     if (!SHIFTS.includes(shift)) return next;
 
-    // dated = «las que ya habían nacido antes del cambio»
-    const dated = new Set(previous.filter(record => record.date).map(record => record.id));
+    // before = «cómo estaban antes del cambio», por su id
+    const before = new Map(previous.map(record => [record.id, record]));
 
     let changed = false;
     const stamped = next.map(record => {
-        if (!record.date || record.shift || dated.has(record.id)) return record;
+        if (!record.date) return record;
+        const old = before.get(record.id);
+
+        // born = «acaba de nacer»: antes no tenía fecha. occupiesChanged = «se le cambió la hora de Ocupa»
+        const born = !old?.date;
+        const occupiesChanged = Boolean(old?.date) && old.hourOccupies !== record.hourOccupies;
+
+        let wanted = record.shift;
+        if (born && !record.shift) wanted = shiftOf?.(record) ?? shift;
+        else if (!trusted && shiftOf && (born || occupiesChanged)) wanted = shiftOf(record) ?? record.shift ?? shift;
+        const recordShift = SHIFTS.includes(wanted) ? wanted : record.shift;
+
+        // touches = «sus toques, con su turno»: la misma lista si no cambia ninguno
+        const touches = stampTouchShifts(record, old, recordShift, shiftOf, trusted);
+
+        if (recordShift === record.shift && touches === record.touch) return record;
         changed = true;
-        return { ...record, shift };
+        return { ...record, shift: recordShift, touch: touches };
     });
 
     return changed ? stamped : next;
+}
+
+// stampTouchShifts = «el turno de los toques de una rotación» (ver stampShift): el que nace, el que cambia de hora y el
+// que no tiene, por su hora; sin hora, el de la rotación. Con 'trusted', solo el que no tiene. La misma lista si nada cambia.
+function stampTouchShifts(record, old, recordShift, shiftOf, trusted) {
+    const list = Array.isArray(record.touch) ? record.touch : [];
+    const oldTouches = new Map((Array.isArray(old?.touch) ? old.touch : []).map(touch => [touch.id, touch]));
+
+    let changed = false;
+    const stamped = list.map(touch => {
+        const has = SHIFTS.includes(touch.shift);
+        const oldTouch = oldTouches.get(touch.id);
+        const moved = !oldTouch || oldTouch.hourTouch !== touch.hourTouch;
+        if (has && (trusted || !moved)) return touch;
+
+        const wanted = shiftOf?.(record, touch.hourTouch) ?? (SHIFTS.includes(recordShift) ? recordShift : null);
+        if ((touch.shift ?? null) === wanted) return touch;
+        changed = true;
+        return { ...touch, shift: wanted };
+    });
+
+    return changed ? stamped : list;
 }
 
 
@@ -714,6 +770,7 @@ function reviveRecord(saved, now) {
         hourTouch: String(touch?.hourTouch ?? ''),
         hourTouchFinish: String(touch?.hourTouchFinish ?? ''),                       //  los de antes de existir no lo tienen
         createdAt: typeof touch?.createdAt === 'string' ? touch.createdAt : null,   //  los de antes de existir no lo tienen
+        shift: SHIFTS.includes(touch?.shift) ? touch.shift : null,                  //  los de antes de existir no lo tienen: stampShift se lo pone
     }));
 
     //  Las listas desplegadas, como se dejaron. Las de antes de existir el campo vuelven plegadas.

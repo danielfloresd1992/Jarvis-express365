@@ -1,6 +1,6 @@
 /*  EL NOMBRE DEL LOCAL, EN LA BARRA DE LOS REGISTERS (pedido del usuario)
  *
- *  En el hueco entre el turno (ShiftToggle) y los totales del día (RegisterTotals): ocupa lo que sobra de la barra
+ *  En el hueco entre el turno (ShiftLamp) y los totales del día (RegisterTotals): ocupa lo que sobra de la barra
  *  y va centrado en él, con el icono de una tienda delante. Si el nombre no cabe, se corta con «…» y se lee
  *  entero al pasar el ratón.
  *

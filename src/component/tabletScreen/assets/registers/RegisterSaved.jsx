@@ -55,10 +55,11 @@ function secondsOf(time) {
  *  @param {Array}    managers           los botones de los gerentes del local, para las placas de los toques
  *  @param {function} onAddRotation      opcional. Guarda una rotación anotada a mano: ({ tableNumber, times, shift }) => Promise
  *                                       (addRecovered, en useSavedRotations). Sin ella no se ofrece agregar.
- *  @param {string}   defaultShift       el turno de la barra: con él empieza la rotación nueva
+ *  @param {string}   defaultShift       el turno de ahora (el bombillo): el de la rotación nueva mientras no tenga Ocupa
+ *  @param {function} shiftOf            el turno de una rotación por su Ocupa: ({ hourOccupies, day }) => 'day' | 'night' | null
  *  @param {Array}    dishOptions        las opciones del tipo de plato de los procesos (dishTypes.js)
  */
-export default function RegisterSaved({ saved, establishmentName, attentionLimit, cleaningLimit, onRetry, onEdit, onAddTouch, onDeleteTouch, onDelete, onAddProcess, isOwn, verifications = null, editNotice, managers, onAddRotation, defaultShift, dishOptions }) {
+export default function RegisterSaved({ saved, establishmentName, attentionLimit, cleaningLimit, onRetry, onEdit, onAddTouch, onDeleteTouch, onDelete, onAddProcess, isOwn, verifications = null, editNotice, managers, onAddRotation, defaultShift, shiftOf, dishOptions }) {
 
     const { status, day, documents, message } = saved;
 
@@ -160,6 +161,8 @@ export default function RegisterSaved({ saved, establishmentName, attentionLimit
                                 adding && (
                                     <RegisterSavedNew
                                         defaultShift={defaultShift}
+                                        shiftOf={shiftOf}
+                                        day={day}
                                         attentionLimit={attentionLimit}
                                         cleaningLimit={cleaningLimit}
                                         onSave={onAddRotation}

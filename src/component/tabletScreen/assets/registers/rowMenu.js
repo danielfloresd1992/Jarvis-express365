@@ -1,6 +1,6 @@
 import { COLUMNS, PROCESS_COLUMNS } from './columns.js';
 import { getTimeReport } from '../../../../libs/date_time/calculate_time.js';
-import { VERIFIED_FIELDS } from '../../../../libs/tickets/rotationLocks.js';
+import { VERIFIED_FIELDS, isProtected } from '../../../../libs/tickets/rotationLocks.js';
 
 
 /*  LO QUE OFRECE EL CLIC DERECHO EN UNA FILA DE MESAS (propuesta «C · Barra rápida», elegida por el usuario)
@@ -297,10 +297,10 @@ function cellMenu({ target, record, process, facts, actions }) {
 const CELL_CHANGES = new Set(['edit', 'now', 'paste', 'clear']);
 
 // lockMenu = «el menú, con lo que la verificación dejó fijo apagado y diciendo por qué» (rotationLocks.js): en una que
-// Client365 ya verificó, limpiar la fila (se guarda con el disquete) y tocar su mesa o su Ocupa. 'lock' es su candado
-// (lockOf); sin él, o sin nada fijo, el menú tal cual.
+// Client365 ya marcó, limpiar la fila (se guarda con el disquete); y si la última verificación la confirmó, tocar su
+// mesa o su Ocupa. 'lock' es su candado (lockOf); sin él, o sin ninguna marca, el menú tal cual.
 function lockMenu(menu, target, lock) {
-    if (!menu || !lock || (!lock.verified && lock.touches.size === 0)) return menu;
+    if (!menu || !lock || !isProtected(lock)) return menu;
 
     const blockedWhy = (item) => {
         if (item.id === 'clear-row') return 'Verificada en Client365: no se limpia, se guarda con el disquete';

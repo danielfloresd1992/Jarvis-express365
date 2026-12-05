@@ -1,17 +1,16 @@
 import { useRef, useState } from 'react';
 import { getTimeReport } from '../../../../libs/date_time/calculate_time.js';
 import { exceedsLimit } from '../../../../libs/date_time/timeLimit.js';
-import { shiftOfTime } from '../../../../libs/date_time/operationalDay.js';
-import { isTakeOut } from '../../../../libs/tickets/tableRecords.js';
+import { isTakeOut, tableNumberOf } from '../../../../libs/tickets/tableRecords.js';
 import { recoveredMissing } from '../../../../libs/tickets/recoveredRotation.js';
 import { SAVED_GRID, SAVED_COLUMNS, cellTint } from './RegisterSavedRow.jsx';
-import { Sun, Moon } from './ShiftToggle.jsx';
+import { Sun, Moon } from './ShiftLamp.jsx';
 import RecoveredTimeCell from './RecoveredTimeCell.jsx';
 
 
 /*  UNA ROTACIÓN NUEVA, ANOTADA A MANO EN «REGISTROS»
  *
- *      Nueva │ Mesa │ Ocupa │ 1ra Atención │ Desocupa │ Limpieza │ T. 1ra atención │ T. limpieza │ ☀ Diurno ☾ Nocturno │ Cancelar Guardar
+ *      Nueva │ Mesa │ Ocupa │ 1ra Atención │ Desocupa │ Limpieza │ T. 1ra atención │ T. limpieza │ ☀ Diurno │ Cancelar Guardar
  *
  *  La que no se guardó en su momento desde Mesas y se apunta después (pedido del usuario): va a la API con
  *  recovered: true (libs/tickets/recoveredRotation.js). Es una fila más de la lista, con la misma rejilla
@@ -20,7 +19,8 @@ import RecoveredTimeCell from './RecoveredTimeCell.jsx';
  *      · la mesa se escribe; con '#' delante es un pedido para llevar, y sus horas van tachadas
  *      · las horas se escriben (RecoveredTimeCell): ya pasaron, no se estampan con la hora de ahora
  *      · los dos tiempos se calculan mientras se escribe, en rojo si pasan del límite del local
- *      · el turno empieza en el de la barra y, mientras no se toque, sigue a la hora de Ocupa (shiftOfTime)
+ *      · el turno no se elige: sale de la hora de Ocupa con el horario del local (shiftOf, rotationShift.js), y
+ *        sin Ocupa es el de ahora (el bombillo). Se enseña, nada más: al guardarla, el servidor fija el suyo
  *      · los procesos no se anotan aquí; los toques, una vez guardada, con su cápsula, como en las demás
  *
  *  Guardar pide lo mismo que el disquete de Mesas —la mesa y, si no es para llevar, la Ocupa—, y mientras
@@ -35,28 +35,20 @@ const TIME_LABELS = { hourOccupies: 'Ocupa', hourFirstAttention: 'Primera atenci
 // EMPTY_TIMES = «las cuatro horas, sin ninguna»
 const EMPTY_TIMES = { hourOccupies: '', hourFirstAttention: '', breakUp: '', tableCleaning: '' };
 
-// SHIFT_CHOICES = «los dos turnos», como se eligen
-const SHIFT_CHOICES = [
-    { id: 'day', label: 'Diurno', icon: <Sun /> },
-    { id: 'night', label: 'Nocturno', icon: <Moon /> },
-];
 
-
-/*  @param {string}   defaultShift    el turno de la barra (ShiftToggle): con él empieza
+/*  @param {string}   defaultShift    el turno de ahora (el bombillo, ShiftLamp): el suyo mientras no tenga Ocupa
+ *  @param {function} shiftOf         el turno por la Ocupa: ({ hourOccupies, day }) => 'day' | 'night' | null
+ *  @param {string}   day             el día operativo de Registros, 'AAAA-MM-DD': su cambio de turno es el de ese día
  *  @param {string}   attentionLimit  el límite de primera atención del local, 'HH:MM:SS'
  *  @param {string}   cleaningLimit   el límite de limpieza del local, 'HH:MM:SS'
  *  @param {function} onSave          guarda: ({ tableNumber, times, shift }) => Promise (addRecovered, en useSavedRotations)
  *  @param {function} onClose         cierra la fila: al guardarla o al cancelar
  */
-export default function RegisterSavedNew({ defaultShift, attentionLimit, cleaningLimit, onSave, onClose }) {
+export default function RegisterSavedNew({ defaultShift, shiftOf, day, attentionLimit, cleaningLimit, onSave, onClose }) {
 
     // tableNumber / times = «la mesa» y «sus cuatro horas», como se van escribiendo
     const [tableNumber, setTableNumber] = useState('');
     const [times, setTimes] = useState(EMPTY_TIMES);
-
-    // shift / shiftChosen = «el turno» y «se eligió a mano»: mientras no, sigue a la hora de Ocupa
-    const [shift, setShift] = useState(defaultShift === 'night' ? 'night' : 'day');
-    const [shiftChosen, setShiftChosen] = useState(false);
 
     // saving / notice = «esperando a la API» y «por qué no se guardó» ('' si nada)
     const [saving, setSaving] = useState(false);
@@ -68,12 +60,16 @@ export default function RegisterSavedNew({ defaultShift, attentionLimit, cleanin
     // takeOut = «es un pedido para llevar»: con '#' delante. No lleva horas de mesa.
     const takeOut = isTakeOut({ tableNumber: tableNumber.trim() });
 
-    // writeTime = «anotar una hora». La de Ocupa mueve el turno, si no se eligió a mano.
+    // writeTime = «anotar una hora»
     const writeTime = (field) => (value) => {
         setTimes(current => ({ ...current, [field]: value }));
         setNotice('');
-        if (field === 'hourOccupies' && !shiftChosen) setShift(current => shiftOfTime(value) ?? current);
     };
+
+    // shift = «el turno»: por la hora de Ocupa; sin ella (un pedido para llevar, o sin escribir), el de ahora
+    const occupies = takeOut ? '' : times.hourOccupies;
+    const shift = shiftOf?.({ hourOccupies: occupies, day }) ?? (defaultShift === 'night' ? 'night' : 'day');
+    const night = shift === 'night';
 
     // attention / cleaning = «los dos tiempos», cuando ya están sus dos horas
     const attention = times.hourOccupies && times.hourFirstAttention ? getTimeReport(times.hourOccupies, times.hourFirstAttention, attentionLimit) : null;
@@ -131,7 +127,7 @@ export default function RegisterSavedNew({ defaultShift, attentionLimit, cleanin
                                 className='register-saved-input'
                                 type='text'
                                 value={tableNumber}
-                                onChange={event => { setTableNumber(event.target.value); setNotice(''); }}
+                                onChange={event => { setTableNumber(tableNumberOf(event.target.value)); setNotice(''); }}
                                 placeholder='Mesa'
                                 aria-label='Número de mesa, o #ticket para un pedido para llevar'
                                 autoFocus
@@ -171,24 +167,15 @@ export default function RegisterSavedNew({ defaultShift, attentionLimit, cleanin
                 )
             }
 
-            {/*  El turno: dos botones, el elegido marcado  */}
+            {/*  El turno: sale de la Ocupa, no se elige  */}
             <div className='register-saved-cell register-saved-cell--cycle' style={{ gridColumn: 'span 2' }}>
-                <div className='register-new-shift' role='group' aria-label='Turno de la rotación'>
-                    {
-                        SHIFT_CHOICES.map(choice => (
-                            <button
-                                key={choice.id}
-                                type='button'
-                                aria-pressed={shift === choice.id}
-                                onClick={() => { setShift(choice.id); setShiftChosen(true); }}
-                                disabled={saving}
-                            >
-                                {choice.icon}
-                                {choice.label}
-                            </button>
-                        ))
-                    }
-                </div>
+                <span
+                    className={`register-new-shift ${night ? 'register-new-shift--night' : ''}`}
+                    title={occupies ? 'El turno sale de la hora de Ocupa y del horario del local; al guardarla lo fija el servidor' : 'Sin Ocupa, el turno de ahora; al guardarla lo fija el servidor'}
+                >
+                    {night ? <Moon /> : <Sun />}
+                    {night ? 'Nocturno' : 'Diurno'}
+                </span>
             </div>
 
             {/*  Cancelar y Guardar  */}
