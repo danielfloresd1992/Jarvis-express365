@@ -16,12 +16,22 @@
  *      contorno   es un contorno: solo es entrada, salvo que el ticket traiga pollo (opcional)
  *
  *  Para agregar un plato: una línea más en su sección. Si en la tablet sale escrito
- *  distinto, se agrega a sus 'alias'.
+ *  distinto, se agrega a sus 'alias'. Los alias como «Avocado side» o «Entraña 10 oz» son
+ *  como los escribe Toast en la pantalla, que no siempre coincide con la hoja.
  *  ══════════════════════════════════════════════════════════════════════════════════════ */
 
 
 // LOCALES = «los locales que usan este catálogo», por su _id en api_jarvis365
-export const LOCALES = ['637a7ae31a8ed7ed7d7e71e0'];   //  Francisca Doral
+export const LOCALES = [
+    '637a7ae31a8ed7ed7d7e71e0',   //  Francisca Doral
+    '637a7b961a8ed7ed7d7e71eb',   //  Francisca Miami
+];
+
+// DICE_FRANCISCA = «el nombre o la franquicia del local dicen Francisca». Todos los locales de la franquicia comparten
+// carta, así que usan este catálogo aunque no estén en LOCALES (pedido del usuario, 2026-12-05). Así entran solos los
+// locales nuevos —Francisca Hialeah Gardens y Francisca Orlando todavía no tienen la franquicia puesta— y los de la
+// franquicia que se llaman de otra forma —Reportes Ft Wynwood y Reportes Ft Kendall, franquicia «La Francisca»—.
+export const DICE_FRANCISCA = /francisca/i;
 
 
 const ENTRADA = 'entrada';
@@ -39,7 +49,7 @@ export const PLATOS = [
     { nombre: '1/4 Chicken Lunch', categoria: FUERTE, pollo: true },
     { nombre: 'Parrilla multicultural', categoria: FUERTE },
     { nombre: 'Tapa cuadril', categoria: FUERTE },
-    { nombre: 'Entraña', categoria: FUERTE },
+    { nombre: 'Entraña', categoria: FUERTE, alias: ['Entraña 10 oz'] },
     { nombre: 'Pabellón', categoria: FUERTE },
     { nombre: 'Snapper Fish', categoria: FUERTE },
     { nombre: 'Charcoal branzino', categoria: FUERTE },
@@ -47,8 +57,8 @@ export const PLATOS = [
 
     //  Sopas y ensaladas: siempre plato fuerte (decisión del usuario)
     { nombre: 'Cruzado de res y ave', categoria: FUERTE, alias: ['Cruzado'] },
-    { nombre: 'Ensalada cesar con berro o lechuga', categoria: FUERTE, alias: ['Ensalada cesar', 'Caesar Salad'] },
-    { nombre: 'Ensalada criolla', categoria: FUERTE },
+    { nombre: 'Ensalada cesar con berro o lechuga', categoria: FUERTE, alias: ['Ensalada cesar', 'Caesar Salad', 'Lettuce caesar salad'] },
+    { nombre: 'Ensalada criolla', categoria: FUERTE, alias: ['Criolla salad'] },
 
     //  ── ENTRADA ──────────────────────────────────────────────────────────────────────
     { nombre: 'Cachapa', categoria: ENTRADA },
@@ -65,20 +75,20 @@ export const PLATOS = [
     { nombre: 'Francisca sampler', categoria: ENTRADA, alias: ['Sampler'] },
 
     //  Contornos: entrada si salen solos; con pollo, plato fuerte
-    { nombre: 'Yuca frita', categoria: ENTRADA, contorno: true },
+    { nombre: 'Yuca frita', categoria: ENTRADA, contorno: true, alias: ['Fried yucca', 'Fried yucca side'] },
     { nombre: 'Chorizo', categoria: ENTRADA, contorno: true },
     { nombre: 'Morcilla', categoria: ENTRADA, contorno: true },
-    { nombre: 'Tostones', categoria: ENTRADA, contorno: true },
-    { nombre: 'Hallaquitas blancas', categoria: ENTRADA, contorno: true, alias: ['Hallaquitas'] },
+    { nombre: 'Tostones', categoria: ENTRADA, contorno: true, alias: ['Tostones side'] },
+    { nombre: 'Hallaquitas blancas', categoria: ENTRADA, contorno: true, alias: ['Hallaquitas', 'Hallaquitas side', 'Hallaquitas side (4)'] },
     { nombre: 'White rice', categoria: ENTRADA, contorno: true },
     { nombre: 'French fries', categoria: ENTRADA, contorno: true, alias: ['Fries'] },
     { nombre: 'Coleslaw Salad', categoria: ENTRADA, contorno: true, alias: ['Coleslaw'] },
     { nombre: 'Fresh salad', categoria: ENTRADA, contorno: true },
     { nombre: 'Chicken Tenders', categoria: ENTRADA, contorno: true },
-    { nombre: 'Aguacate', categoria: ENTRADA, contorno: true, alias: ['Avocado'] },
+    { nombre: 'Aguacate', categoria: ENTRADA, contorno: true, alias: ['Avocado', 'Avocado side'] },
     { nombre: 'Ripe Plantains', categoria: ENTRADA, contorno: true },
     { nombre: 'Nata', categoria: ENTRADA, contorno: true },
-    { nombre: 'Boiled yuca', categoria: ENTRADA, contorno: true },
+    { nombre: 'Boiled yuca', categoria: ENTRADA, contorno: true, alias: ['Boiled yucca', 'Boiled yucca side'] },
     { nombre: 'Black beans', categoria: ENTRADA, contorno: true },
     { nombre: 'Red beans', categoria: ENTRADA, contorno: true },
     { nombre: 'Cheese burger', categoria: ENTRADA, contorno: true, alias: ['Cheeseburger'] },

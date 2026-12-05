@@ -1,5 +1,5 @@
 import Fuse from 'fuse.js';
-import { PLATOS as PLATOS_FRANCISCA, LOCALES as LOCALES_FRANCISCA } from './catalogos/francisca.js';
+import { PLATOS as PLATOS_FRANCISCA, LOCALES as LOCALES_FRANCISCA, DICE_FRANCISCA } from './catalogos/francisca.js';
 
 
 /*  ══════════════════════════════════════════════════════════════════════════════════════
@@ -26,6 +26,9 @@ import { PLATOS as PLATOS_FRANCISCA, LOCALES as LOCALES_FRANCISCA } from './cata
 // CATALOGOS = «qué catálogo usa cada local», por su _id
 const CATALOGOS = new Map(LOCALES_FRANCISCA.map(id => [id, PLATOS_FRANCISCA]));
 
+// POR_NOMBRE = «qué catálogo usa un local que no está en CATALOGOS», por lo que dicen su nombre o su franquicia
+const POR_NOMBRE = [{ dice: DICE_FRANCISCA, platos: PLATOS_FRANCISCA }];
+
 // SIN_CATALOGO = «el local no tiene catálogo». Siempre la misma lista: una nueva en cada pintado rehace el índice.
 const SIN_CATALOGO = [];
 
@@ -49,8 +52,20 @@ export const normalizar = (valor) => String(valor ?? '')
 const dicePollo = (leido) => /\b(chicken|pollo)\b/.test(normalizar(leido));
 
 
-// catalogoDelLocal =«el catálogo de platos de un local», o [] si no tiene
-export const catalogoDelLocal = (localId) => CATALOGOS.get(String(localId ?? '')) ?? SIN_CATALOGO;
+/*  catalogoDelLocal = «el catálogo de platos de un local», o [] si no tiene
+ *
+ *  Recibe: localId, el _id del local; y, opcional, { nombre, franquicia }. Un local que no está en la lista por
+ *          _id usa el catálogo de su franquicia si su nombre o su franquicia la nombran: «Francisca Orlando»,
+ *          o franquicia «La Francisca» (POR_NOMBRE).
+ *  Devuelve siempre la misma lista para el mismo catálogo: una nueva en cada pintado rehace el índice.
+ */
+export const catalogoDelLocal = (localId, { nombre = '', franquicia = '' } = {}) => {
+    const porId = CATALOGOS.get(String(localId ?? ''));
+    if (porId) return porId;
+
+    const textos = [nombre, franquicia].map(texto => String(texto ?? ''));
+    return POR_NOMBRE.find(({ dice }) => textos.some(texto => dice.test(texto)))?.platos ?? SIN_CATALOGO;
+};
 
 
 /*  crearBuscadorDePlatos = «buscar un plato leído en el catálogo»
