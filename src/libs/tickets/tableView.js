@@ -21,6 +21,10 @@ import { shiftOfTime } from '../date_time/operationalDay.js';
  *  la tabla. En «1 → 9» y «9 → 1» van primero las mesas por su número, luego los pedidos para llevar por su ticket,
  *  luego las filas en uso que aún no tienen número y, siempre al final, las libres. A igual número, por llegada.
  *
+ *  LAS OCULTAS (pedido del usuario, 2026-12-09): las que este equipo ocultó (useHiddenRows) no salen ni cuentan en las
+ *  cápsulas; la barra dice cuántas son y las devuelve. Buscar sí las encuentra, como a todas: una mesa oculta no puede
+ *  parecer que no existe. Su demora se sigue mirando, y la tecla que las devuelve lleva el punto rojo.
+ *
  *  PURA: no lee el reloj ni la pantalla. La hora de ahora y los tiempos de referencia los pone quien llama
  *  (useTableView). Se prueba en Node.
  */
@@ -155,49 +159,84 @@ export function sortRecords(records, sort) {
 }
 
 
+// NO_HIDDEN = «ninguna oculta»
+const NO_HIDDEN = new Set();
+
+// passesShow = «la rotación entra en lo que se muestra» (Todas, En curso, Terminadas o Con demora), esté oculta o no
+const passesShow = (entry, show) => (
+    show === 'open' ? !entry.finished
+        : show === 'finished' ? entry.finished
+            : show === 'late' ? entry.late
+                : true
+);
+
+// tableLabel = «cómo se llama una rotación», para decir cuáles están ocultas: 'mesa 12', 'para llevar #14'
+const tableLabel = (record) => {
+    const table = String(record.tableNumber ?? '').trim();
+    if (table === '') return 'mesa sin número';
+    return record.takeOut === true ? `para llevar ${table}` : `mesa ${table}`;
+};
+
+
 /*  arrangeRecords = «lo que enseña Mesas»
  *
  *  @param {Array}  records  las filas de hoy, en el orden del registro (sin las de días anteriores)
  *  @param {object} view     { query, show, sort } (DEFAULT_VIEW)
- *  @param {object} context  lo que necesita hasDelay: { attentionLimit, cleaningLimit, dishTypes, now }
- *  @returns {{ rows, counts, shown, inUse }}
+ *  @param {object} context  lo que necesita hasDelay: { attentionLimit, cleaningLimit, dishTypes, now }; y
+ *                           'hiddenIds', las que este equipo ocultó (useHiddenRows): un Set de ids
+ *  @returns {{ rows, counts, shown, inUse, hidden }}
  *           rows    las filas que se enseñan, ya ordenadas
- *           counts  cuántas rotaciones en uso hay de cada clase: { all, open, finished, late }
+ *           counts  cuántas rotaciones en uso A LA VISTA hay de cada clase: { all, open, finished, late }
  *           shown   cuántas de las que se enseñan están en uso (las libres no cuentan)
- *           inUse   cuántas hay en uso
+ *           inUse   cuántas hay en uso, también las ocultas
+ *           hidden  las ocultas: { ids, count, late, tables, aside }. 'late', cuántas tienen demora; 'tables', cómo se
+ *                   llaman (tableLabel); 'aside', cuántas saldrían en lo que se muestra si no estuvieran ocultas.
  */
 export function arrangeRecords(records, view = DEFAULT_VIEW, context = {}) {
     const query = cleanQuery(view.query);
+    const hiddenIds = context.hiddenIds ?? NO_HIDDEN;
 
     // used = «las rotaciones en uso, cada una con lo que es»
     const used = records.filter(record => !isFree(record)).map(record => ({
         record,
         finished: isFinished(record),
         late: hasDelay(record, context),
+        hidden: hiddenIds.has(record.id),
     }));
 
+    // seen = «las que están a la vista»; hiddenOnes = «las que este equipo ocultó»
+    const seen = used.filter(entry => !entry.hidden);
+    const hiddenOnes = used.filter(entry => entry.hidden);
+
     const counts = {
-        all: used.length,
-        open: used.filter(entry => !entry.finished).length,
-        finished: used.filter(entry => entry.finished).length,
-        late: used.filter(entry => entry.late).length,
+        all: seen.length,
+        open: seen.filter(entry => !entry.finished).length,
+        finished: seen.filter(entry => entry.finished).length,
+        late: seen.filter(entry => entry.late).length,
     };
 
-    // keep = «las que se quedan», por lo buscado o por lo que se muestra
+    // keep = «las que se quedan», por lo buscado o por lo que se muestra. Lo buscado encuentra también las ocultas;
+    // las libres solo salen en «Todas».
     const byRecord = new Map(used.map(entry => [entry.record, entry]));
     const keep = (record) => {
         const entry = byRecord.get(record);
         if (query) return Boolean(entry) && matchOf(record, query) !== '';
-        if (view.show === 'open') return Boolean(entry) && !entry.finished;
-        if (view.show === 'finished') return Boolean(entry) && entry.finished;
-        if (view.show === 'late') return Boolean(entry) && entry.late;
-        return true;
+        if (!entry) return view.show === 'all';
+        return !entry.hidden && passesShow(entry, view.show);
     };
 
-    const filtered = query || view.show !== 'all' ? records.filter(keep) : records;
+    const filtered = query || view.show !== 'all' || hiddenOnes.length > 0 ? records.filter(keep) : records;
     const rows = sortRecords(filtered, view.sort);
 
-    return { rows, counts, shown: rows.filter(record => !isFree(record)).length, inUse: used.length };
+    const hidden = {
+        ids: hiddenOnes.map(entry => entry.record.id),
+        count: hiddenOnes.length,
+        late: hiddenOnes.filter(entry => entry.late).length,
+        tables: hiddenOnes.map(entry => tableLabel(entry.record)),
+        aside: query ? 0 : hiddenOnes.filter(entry => passesShow(entry, view.show)).length,
+    };
+
+    return { rows, counts, shown: rows.filter(record => !isFree(record)).length, inUse: used.length, hidden };
 }
 
 
@@ -208,20 +247,30 @@ export const isDefaultView = (view) => cleanQuery(view.query) === '' && view.sho
 // rowsText = «unas filas, dicho para leer»: 1 → '1 fila', 3 → '3 filas'
 const rowsText = (count) => `${count} ${count === 1 ? 'fila' : 'filas'}`;
 
-// viewSummary = «lo que dice el pie de Mesas» (RegisterViewSummary), en partes: cuántas se ven, en qué orden y, si se
-// ordena por número, dónde van las libres. Recibe lo que devuelve arrangeRecords: { shown, inUse }.
-export function viewSummary(view, { shown, inUse }) {
+// viewSummary = «lo que dice el pie de Mesas» (RegisterViewSummary), en partes: cuántas se ven, cuántas hay ocultas, en
+// qué orden y, si se ordena por número, dónde van las libres. Recibe lo que devuelve arrangeRecords: { shown, inUse }, y
+// en 'hidden' cuántas hay ocultas.
+export function viewSummary(view, { shown, inUse, hidden = 0 }) {
     const query = cleanQuery(view.query);
+    const partial = view.show !== DEFAULT_VIEW.show || hidden > 0;
     const howMany = query
         ? (shown === 0 ? `Ninguna fila con «${query}» en el número de mesa` : `${rowsText(shown)} con «${query}» en el número de mesa`)
-        : view.show !== DEFAULT_VIEW.show ? `Mostrando ${shown} de ${rowsText(inUse)} en uso` : `${rowsText(inUse)} en uso`;
+        : partial ? `Mostrando ${shown} de ${rowsText(inUse)} en uso` : `${rowsText(inUse)} en uso`;
+    const hiddenPart = !query && hidden > 0 ? `${hidden} ${hidden === 1 ? 'oculta' : 'ocultas'} en este equipo` : '';
     const order = SORT_OPTIONS.find(option => option.id === view.sort)?.words ?? '';
-    return [howMany, order, view.sort !== 'arrival' ? 'Las filas libres van siempre al final' : ''].filter(Boolean);
+    return [howMany, hiddenPart, order, view.sort !== 'arrival' ? 'Las filas libres van siempre al final' : ''].filter(Boolean);
 }
 
-// emptyViewText = «qué dice la tabla cuando lo buscado o lo mostrado no deja ninguna fila»
-export function emptyViewText(view) {
+// EMPTY_TEXTS = «qué dice la tabla cuando lo mostrado no deja ninguna fila»; EMPTY_SEEN_TEXTS, lo mismo cuando sí las
+// hay, pero ocultas
+const EMPTY_TEXTS = { open: 'Ninguna mesa en curso', finished: 'Ninguna mesa terminada todavía', late: 'Ninguna mesa con demora' };
+const EMPTY_SEEN_TEXTS = { open: 'Ninguna mesa en curso a la vista', finished: 'Ninguna mesa terminada a la vista', late: 'Ninguna mesa con demora a la vista' };
+
+// emptyViewText = «qué dice la tabla cuando lo buscado o lo mostrado no deja ninguna fila». 'hiddenAside' = cuántas
+// saldrían si no estuvieran ocultas (arrangeRecords: hidden.aside): entonces se dice, para no dar por vacío lo que no lo está.
+export function emptyViewText(view, hiddenAside = 0) {
     const query = cleanQuery(view.query);
     if (query) return `Ninguna mesa tiene «${query}» en su número`;
-    return { open: 'Ninguna mesa en curso', finished: 'Ninguna mesa terminada todavía', late: 'Ninguna mesa con demora' }[view.show] ?? 'Ninguna fila';
+    if (hiddenAside > 0) return `${EMPTY_SEEN_TEXTS[view.show] ?? 'Ninguna fila a la vista'}: ${hiddenAside === 1 ? 'hay una oculta' : `hay ${hiddenAside} ocultas`}`;
+    return EMPTY_TEXTS[view.show] ?? 'Ninguna fila';
 }

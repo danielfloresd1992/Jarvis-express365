@@ -51,6 +51,9 @@ import './registers.css';
  *  @param {Set}      pendingIds      opcional. Las rotaciones con cambios esperando en la cola para subir
  *  @param {object}   stale           opcional. Las rotaciones de días anteriores (useStaleRotations): salen de su fila
  *                                    y van arriba, aparte y bloqueadas (RegisterStaleBlock)
+ *  @param {object}   hiddenRows      opcional. Las rotaciones que este equipo ocultó (useHiddenRows): { ids, hide, show }.
+ *                                    Cada fila se oculta con su clic derecho; una oculta solo llega aquí al buscarla, y
+ *                                    entonces va apagada y su menú la devuelve.
  *  @param {object}   dishTypes       el tipo de plato del local (createDishTypes, en dishTypes.js): las opciones y el tiempo de cada plato
  *  @param {Map}      novelties       opcional. Las novedades enlazadas a las rotaciones, enteras: _id → documento
  *                                    (useLinkedNovelties, en la sesión). Con ellas cada bandera dice en qué quedó su alerta.
@@ -68,7 +71,7 @@ import './registers.css';
  *  @param {number}   rowScale        la altura de las filas, en porcentaje (useRowScale): 100 = la de siempre. Baja a la
  *                                    tabla como la variable CSS --fila-escala, que leen las alturas de registers.css y cells.css.
  */
-function RegisterTable({ records, liveOrders, attentionLimit, cleaningLimit, attentionOrigin, cleaningOrigin, writeRecord, writeProcess, writeListOpen, addProcess, deleteProcess, clearRecord, closeRecord, addTouch, writeTouch, deleteTouch, onReportDelay, hasReading, readingError, censusing, censusReadings, censusLength, alreadyThere, managers, establishmentId, people, pendingIds, stale, dishTypes, novelties, verifications = null, justVerified = null, rows, query = '', sort = 'arrival', filtering = false, emptyText = '', onResetFilters, rowScale = 100 }) {
+function RegisterTable({ records, liveOrders, attentionLimit, cleaningLimit, attentionOrigin, cleaningOrigin, writeRecord, writeProcess, writeListOpen, addProcess, deleteProcess, clearRecord, closeRecord, addTouch, writeTouch, deleteTouch, onReportDelay, hasReading, readingError, censusing, censusReadings, censusLength, alreadyThere, managers, establishmentId, people, pendingIds, stale, hiddenRows = null, dishTypes, novelties, verifications = null, justVerified = null, rows, query = '', sort = 'arrival', filtering = false, emptyText = '', onResetFilters, rowScale = 100 }) {
 
     // current = «las rotaciones de hoy, y las filas en blanco»: las de días anteriores van aparte, en su bloque
     const current = useMemo(() => (stale?.ids.size > 0 ? records.filter(record => !stale.ids.has(record.id)) : records), [records, stale]);
@@ -236,6 +239,9 @@ function RegisterTable({ records, liveOrders, attentionLimit, cleaningLimit, att
                             novelties={novelties}
                             verification={verifications?.get(record.id) ?? null}
                             justVerified={justVerified?.has(record.id) ?? false}
+                            hidden={hiddenRows?.ids.has(record.id) ?? false}
+                            onHide={hiddenRows?.hide}
+                            onShow={hiddenRows?.show}
                         />
                     ))
                 }

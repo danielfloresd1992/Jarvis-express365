@@ -120,8 +120,12 @@ function NotApplicableCell({ title = 'Pedido para llevar: no lleva esta hora', c
  *                                    second, touches } (useVerificationMarks, en la sesión). Su foto va en la celda
  *                                    Mesa (VerifierMark) y la de cada toque, en su lista.
  *  @param {boolean}  justVerified    opcional. Client365 la acaba de verificar: la fila destella unos segundos
+ *  @param {boolean}  hidden          opcional. Este equipo la ocultó (useHiddenRows): solo se ve porque se la busca, y va
+ *                                    apagada ('register-rotation--hidden')
+ *  @param {function} onHide          opcional. Ocultarla (su id), desde el clic derecho. Sin él, el menú no lo ofrece.
+ *  @param {function} onShow          opcional. Volver a mostrarla (su id)
  */
-function RegisterRecordRow({ record, liveByKey, attentionLimit, cleaningLimit, attentionOrigin, cleaningOrigin, writeRecord, writeProcess, writeListOpen, addProcess, deleteProcess, clearRecord, closeRecord, addTouch, writeTouch, deleteTouch, onReportDelay, grid, managers, widthOfManagers, establishmentId, authorship = null, pending = false, dishTypes, match = '', novelties, verification = null, justVerified = false }) {
+function RegisterRecordRow({ record, liveByKey, attentionLimit, cleaningLimit, attentionOrigin, cleaningOrigin, writeRecord, writeProcess, writeListOpen, addProcess, deleteProcess, clearRecord, closeRecord, addTouch, writeTouch, deleteTouch, onReportDelay, grid, managers, widthOfManagers, establishmentId, authorship = null, pending = false, dishTypes, match = '', novelties, verification = null, justVerified = false, hidden = false, onHide, onShow }) {
 
     // open = «los procesos están desplegados»; touchesOpen = «los toques de gerente están desplegados».
     // Salen de la rotación y no de un estado de la fila: así se guardan en el equipo con ella.
@@ -237,9 +241,10 @@ function RegisterRecordRow({ record, liveByKey, attentionLimit, cleaningLimit, a
     };
 
     // authorshipText = «quién la creó y quién la cambia»: el title de la celda Mesa, en vivo (y si espera para subirse).
-    // Si su número no se puede cambiar, primero por qué.
+    // Si su número no se puede cambiar, primero por qué; y antes que nada, si está oculta (solo se ve al buscarla).
     const tableFixed = fixedFor(lock, 'tableNumber');
-    const authorshipText = [tableFixed, authorshipTitle(authorship, pending)].filter(Boolean).join(' · ');
+    const hiddenText = hidden ? 'Oculta en este equipo: sale porque la buscas. Clic derecho › «Mostrar» la devuelve a la tabla' : '';
+    const authorshipText = [hiddenText, tableFixed, authorshipTitle(authorship, pending)].filter(Boolean).join(' · ');
 
     // shift = «el turno con que se mide la preparación de sus platos»: el de la rotación (stampShift) o, en una de antes
     // de existir el turno, el que dice la hora del equipo. En los cambios de turno, sin ninguno de los dos, el de día.
@@ -528,6 +533,9 @@ function RegisterRecordRow({ record, liveByKey, attentionLimit, cleaningLimit, a
             finished,
             processesOpen: open,
             hasManagers: managers.length > 0,
+            //  Ocultarla en este equipo, o devolverla si ya lo está (useHiddenRows)
+            canHide: Boolean(onHide && onShow),
+            hidden,
             //  'rejected': la invalidaron, y se puede enviar otra, como con la X de su bandera
             attention: { duration: noAttentionYet ? '' : attention.timeTotal, late: attentionLate, reported: attentionReported, rejected: isRejected(linked.firstAttentionDelay) },
             cleaning: { duration: noCleaningYet ? '' : cleaning.timeTotal, late: cleaningLate, reported: cleaningReported, rejected: isRejected(linked.cleaningDelay) },
@@ -554,6 +562,8 @@ function RegisterRecordRow({ record, liveByKey, attentionLimit, cleaningLimit, a
             reportAttention: () => askForReport('primera atención'),
             reportCleaning: () => askForReport('limpieza'),
             clearRow,
+            hide: () => onHide?.(record.id),
+            show: () => onShow?.(record.id),
             reportPreparation: askForPreparation,
             reportEarlyMark: askForEarlyMark,
             deleteProcess: (process) => deleteProcess(record.id, process.id),
@@ -583,7 +593,7 @@ function RegisterRecordRow({ record, liveByKey, attentionLimit, cleaningLimit, a
 
     return (
         <div
-            className={`register-rotation ${open ? 'register-rotation--open' : ''} ${free ? 'register-rotation--free' : ''} ${justVerified ? 'register-rotation--just-verified' : ''}`}
+            className={`register-rotation ${open ? 'register-rotation--open' : ''} ${free ? 'register-rotation--free' : ''} ${justVerified ? 'register-rotation--just-verified' : ''} ${hidden ? 'register-rotation--hidden' : ''}`}
             data-record-id={record.id}
             onContextMenu={rowMenu.onContextMenu}
         >

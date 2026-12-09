@@ -17,6 +17,7 @@ import useOperationalDay from '../../hook/useOperationalDay.jsx';
 import { localOperationalDay } from '../../../../libs/date_time/operationalDay.js';
 import { blankRowsFor } from '../../../../libs/tickets/tableRecords.js';
 import useStaleRotations from '../../hook/useStaleRotations.jsx';
+import useHiddenRows from '../../hook/useHiddenRows.jsx';
 import useTableView from '../../hook/useTableView.jsx';
 import useRowScale from '../../hook/useRowScale.jsx';
 
@@ -75,16 +76,25 @@ export default function Registers({ session, establishment = session.establishme
     // addRecoveredHere = «guardar una rotación anotada a mano en Registros», en este local (su _id, como el disquete de Mesas)
     const establishmentId = establishment?._id;
 
+    // hiddenRows = «las rotaciones que este equipo ocultó» (useHiddenRows; pedido del usuario, 2026-12-09): las de hoy, una
+    // a una con el clic derecho en la mesa; las de días anteriores, todas juntas desde su bloque. Solo cambia lo que se ve.
+    const hiddenRows = useHiddenRows({ establishmentId, records: store.records });
+
     // stale = «las rotaciones de Mesas de días operativos anteriores»: bloqueadas, arriba y aparte, solo para guardarlas
     // o eliminarlas (useStaleRotations; la tabla las pinta en RegisterStaleBlock). 'today' cambia solo a las 08:00.
     const today = useOperationalDay(localOperationalDay);
-    const stale = useStaleRotations({ records: store.records, today, establishmentId, closeRecord: store.closeRecord, clearRecord: store.clearRecord, bringToToday: store.bringToToday, isVerified: store.isVerifiedRecord });
+    const stale = useStaleRotations({ records: store.records, today, establishmentId, closeRecord: store.closeRecord, clearRecord: store.clearRecord, bringToToday: store.bringToToday, isVerified: store.isVerifiedRecord, hiddenRows });
     const addRecoveredHere = useCallback((fields) => addRecovered(fields, establishmentId), [addRecovered, establishmentId]);
 
     // tableView = «qué filas de Mesas se ven y en qué orden»: lo buscado, lo que se muestra y el orden de la barra de
     // herramientas (useTableView; pedido del usuario, propuesta «A · Barra de herramientas»). Las de días anteriores
-    // no entran: van aparte, arriba.
-    const tableView = useTableView({ records: store.records, staleIds: stale?.ids, attentionLimit: attention, cleaningLimit: cleaning, dishTypes });
+    // no entran: van aparte, arriba. Las ocultas tampoco, salvo al buscarlas.
+    const tableView = useTableView({ records: store.records, staleIds: stale?.ids, hiddenIds: hiddenRows.ids, attentionLimit: attention, cleaningLimit: cleaning, dishTypes });
+
+    // showHidden = «volver a ver las mesas de hoy que se ocultaron», todas de un clic (la tecla de la barra de herramientas).
+    // Las de días anteriores no: esas se muestran desde su bloque.
+    const hiddenToday = tableView.hidden.ids;
+    const showHidden = useCallback(() => hiddenRows.show(hiddenToday), [hiddenRows, hiddenToday]);
 
     // rowScale = «la altura de las filas de Mesas», en porcentaje: el deslizador de la barra de herramientas (useRowScale;
     // pedido del usuario). A la tabla solo le llega el número, para no repintarla con un objeto nuevo en cada pintado.
@@ -153,7 +163,7 @@ export default function Registers({ session, establishment = session.establishme
                  Los seis últimos datos son para cuando está VACÍA: con ellos dice por qué, en vez de
                  enseñar filas en blanco que lo mismo son «todo bien» que «no leo».  */}
             <RegisterTabPanel visible={view === 'mesas'}>
-                {/*  Buscar una mesa, qué mostrar y cómo ordenar (RegisterToolbar)  */}
+                {/*  Buscar una mesa, qué mostrar y cómo ordenar (RegisterToolbar). Con mesas ocultas, la tecla que las devuelve.  */}
                 <RegisterToolbar
                     view={tableView.view}
                     counts={tableView.counts}
@@ -162,6 +172,8 @@ export default function Registers({ session, establishment = session.establishme
                     onShow={tableView.setShow}
                     onSort={tableView.setSort}
                     rowScale={rowScale}
+                    hidden={tableView.hidden}
+                    onShowHidden={showHidden}
                 />
 
                 <RegisterTable
@@ -200,14 +212,15 @@ export default function Registers({ session, establishment = session.establishme
                     people={store.sync.people}
                     pendingIds={store.sync.pendingIds}
                     stale={stale}
+                    hiddenRows={hiddenRows}
                     dishTypes={dishTypes}
                     novelties={linkedNovelties}
                     verifications={verificationMarks?.byClient}
                     justVerified={justVerified}
                 />
 
-                {/*  Lo que se está viendo: cuántas filas y en qué orden  */}
-                <RegisterViewSummary view={tableView.view} shown={tableView.shown} inUse={tableView.inUse} filtering={tableView.filtering} />
+                {/*  Lo que se está viendo: cuántas filas, cuántas ocultas y en qué orden  */}
+                <RegisterViewSummary view={tableView.view} shown={tableView.shown} inUse={tableView.inUse} hidden={tableView.hidden.count} filtering={tableView.filtering} />
             </RegisterTabPanel>
 
             {/*  «Croquis»: el plano del local, solo para mirar y memorizar las mesas (nada en vivo)  */}

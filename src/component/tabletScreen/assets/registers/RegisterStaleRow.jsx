@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { WrapperCell, WrapperText } from '../../../cells/GridCells.jsx';
 import { getTimeReport } from '../../../../libs/date_time/calculate_time.js';
 import { recordDay, dayText, shortDayText, staleSaveProblem } from '../../../../libs/tickets/staleRecords.js';
+import useContextMenu from '../../../../hook/useContextMenu.js';
+import ContextMenu from '../../../contextMenu/ContextMenu.jsx';
+import { staleRowMenuOf } from './rowMenu.js';
 import LockIcon from './LockIcon.jsx';
 import TouchToggle from './TouchToggle.jsx';
 import RegisterTouchList from './RegisterTouchList.jsx';
@@ -17,6 +20,9 @@ import RegisterTouchList from './RegisterTouchList.jsx';
  *  SUS TOQUES SE PUEDEN VER (pedido del usuario): a la derecha de esa celda, la misma tecla de la mano que en Mesas
  *  (TouchToggle) abre la misma lista flotante (RegisterTouchList), pero sin poder corregir, borrar ni apuntar nada.
  *  Si está abierta o no es cosa de quien mira: se queda en la fila y no toca la rotación, que sigue bloqueada.
+ *
+ *  EL CLIC DERECHO (pedido del usuario, 2026-12-09): lo mismo que sus teclas —guardarla o traerla a hoy, y eliminarla—
+ *  y «Ocultar la mesa», que la saca del bloque solo en este equipo (staleRowMenuOf, en rowMenu.js).
  *
  *  Su aspecto va en las clases 'register-stale-…' de registers.css.
  */
@@ -39,8 +45,9 @@ const duration = (start, end) => (start && end ? getTimeReport(start, end).timeT
  *  @param {function} onBringToToday  traerla a hoy, para completarla: solo la que no se puede guardar (le falta la
  *                                  mesa o la hora de Ocupa). Va en el sitio del disquete, que en ella no sirve
  *  @param {function} onDelete      eliminarla
+ *  @param {function} onHide        opcional. Ocultarla en este equipo (useStaleRotations.hideOne). Sin él, el menú no lo ofrece.
  */
-export default function RegisterStaleRow({ record, grid, managers = [], showDay, problem: givenProblem, verified = false, busy, onSave, onBringToToday, onDelete }) {
+export default function RegisterStaleRow({ record, grid, managers = [], showDay, problem: givenProblem, verified = false, busy, onSave, onBringToToday, onDelete, onHide }) {
 
     // touchesOpen = «su lista de toques está desplegada»: solo para mirarla
     const [touchesOpen, setTouchesOpen] = useState(false);
@@ -52,6 +59,19 @@ export default function RegisterStaleRow({ record, grid, managers = [], showDay,
     const withoutOccupies = verified && !takeOut && String(record.hourOccupies ?? '').trim() === '';
     const day = recordDay(record);
     const table = record.tableNumber || 'sin número';
+
+    // menu = «el menú del clic derecho» (useContextMenu); content, sus opciones, solo con él abierto (staleRowMenuOf)
+    const menu = useContextMenu();
+    const content = menu.isOpen ? staleRowMenuOf({
+        record,
+        facts: { problem, canBring: Boolean(onBringToToday), verified, canHide: Boolean(onHide), day: day ? dayText(day) : '' },
+        actions: {
+            save: () => onSave(record),
+            bringToToday: () => onBringToToday?.(record),
+            remove: () => onDelete(record),
+            hide: () => onHide?.(record),
+        },
+    }) : null;
 
     // times = «las seis celdas de la mesa», en el orden de las columnas
     const times = takeOut
@@ -66,7 +86,7 @@ export default function RegisterStaleRow({ record, grid, managers = [], showDay,
         ];
 
     return (
-        <div className='register-stale-row relative' style={grid} title={`Rotación del ${day ? dayText(day) : 'otro día'}: ${problem && onBringToToday ? 'le falta algo para guardarla; tráela a hoy para completarla, o elimínala' : verified ? 'verificada en Client365: no se modifica ni se elimina, solo se guarda' : 'no se puede modificar, solo guardar o eliminar'}`}>
+        <div className='register-stale-row relative' style={grid} onContextMenu={menu.onContextMenu} title={`Rotación del ${day ? dayText(day) : 'otro día'}: ${problem && onBringToToday ? 'le falta algo para guardarla; tráela a hoy para completarla, o elimínala' : verified ? 'verificada en Client365: no se modifica ni se elimina, solo se guarda' : 'no se puede modificar, solo guardar o eliminar'}${onHide ? '. Clic derecho para ocultarla' : ''}`}>
 
             {/*  La papelera, en el sitio del «+»  */}
             <WrapperCell classStyles='register-stale-row__cell cursor-default'>
@@ -144,6 +164,9 @@ export default function RegisterStaleRow({ record, grid, managers = [], showDay,
                     />
                 )
             }
+
+            {/*  El menú del clic derecho: va con un portal a <body>, fijo a la ventana (ContextMenu)  */}
+            <ContextMenu menu={menu} {...content} />
 
         </div>
     );

@@ -1,4 +1,5 @@
 import { SHOW_OPTIONS, SORT_OPTIONS } from '../../../../libs/tickets/tableView.js';
+import MenuIcon from '../../../contextMenu/icons.jsx';
 import RowScaleSlider from './RowScaleSlider.jsx';
 
 
@@ -10,6 +11,9 @@ import RowScaleSlider from './RowScaleSlider.jsx';
  *      [🔍 Buscar mesa…  ✕]   (Todas 9) (En curso 8) (Terminadas 1) (● Con demora 3)   ⇕ ━━●━ 80 %   Ordenar [Llegada│1 → 9│9 → 1]
  *
  *  En el hueco del medio, la altura de las filas (RowScaleSlider; pedido del usuario, 2026-12-04).
+ *
+ *  Con mesas ocultas en este equipo (useHiddenRows; pedido del usuario, 2026-12-09), tras las cápsulas sale en ocre
+ *  «👁 Mostrar N ocultas», que las devuelve todas de un clic; con el punto rojo si alguna tiene demora.
  *
  *  Buscar manda sobre mostrar: mientras se busca, las cápsulas se apagan (se ven todas las mesas que coinciden), y
  *  pulsar una borra la búsqueda. Escape en el buscador también lo borra.
@@ -27,16 +31,36 @@ const SHOW_TITLES = {
     late: 'Mostrar solo las mesas con demora: lo que está en rojo, esperando de más o ya reportado',
 };
 
+// LISTED_TABLES = «cuántas mesas ocultas se nombran al pasar el ratón»; de ahí en adelante, «y N más»
+const LISTED_TABLES = 8;
+
+// listText = «unas mesas, dichas para leer»: ['mesa 4', 'mesa 9', '#14'] → 'mesa 4, mesa 9 y #14'
+const listText = (tables) => {
+    const named = tables.slice(0, LISTED_TABLES);
+    const rest = tables.length - named.length;
+    const parts = rest > 0 ? [...named, `${rest} más`] : named;
+    return parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}`;
+};
+
+// hiddenTitle = «lo que se lee al pasar el ratón por la tecla de las ocultas»: cuáles son y si alguna tiene demora
+const hiddenTitle = ({ count, late, tables }) => [
+    `${count === 1 ? 'Oculta' : 'Ocultas'} solo en este equipo: ${listText(tables)}.`,
+    late === 0 ? '' : late === 1 ? (count === 1 ? 'Tiene demora.' : 'Una tiene demora.') : `${late} tienen demora.`,
+    count === 1 ? 'Pulsa para volver a verla.' : 'Pulsa para volver a verlas todas.',
+].filter(Boolean).join(' ');
+
 
 /*  @param {object}   view          { query, show, sort } (useTableView)
- *  @param {object}   counts        cuántas rotaciones en uso hay de cada clase: { all, open, finished, late }
+ *  @param {object}   counts        cuántas rotaciones en uso a la vista hay de cada clase: { all, open, finished, late }
  *  @param {function} onQuery       recibe lo escrito en el buscador
  *  @param {function} onClearQuery  borrar la búsqueda
  *  @param {function} onShow        recibe qué mostrar: 'all' | 'open' | 'finished' | 'late'
  *  @param {function} onSort        recibe el orden: 'arrival' | 'asc' | 'desc'
  *  @param {object}   rowScale      la altura de las filas: { value, min, max, step, change, reset } (useRowScale)
+ *  @param {object}   hidden        opcional. Las mesas de hoy ocultas en este equipo: { count, late, tables } (useTableView)
+ *  @param {function} onShowHidden  volver a mostrarlas todas
  */
-export default function RegisterToolbar({ view, counts, onQuery, onClearQuery, onShow, onSort, rowScale }) {
+export default function RegisterToolbar({ view, counts, onQuery, onClearQuery, onShow, onSort, rowScale, hidden = null, onShowHidden }) {
 
     // searching = «se está buscando una mesa»: entonces lo que se muestra no cuenta
     const searching = view.query !== '';
@@ -98,6 +122,24 @@ export default function RegisterToolbar({ view, counts, onQuery, onClearQuery, o
                     ))
                 }
             </div>
+
+            {/*  LAS MESAS OCULTAS: cuántas hay y la tecla que las devuelve, todas de un clic. El punto rojo, si alguna tiene
+                 demora: oculta no quiere decir olvidada.  */}
+            {
+                hidden?.count > 0 && onShowHidden && (
+                    <button
+                        type='button'
+                        className='register-hidden-key'
+                        onClick={onShowHidden}
+                        title={hiddenTitle(hidden)}
+                        aria-label={`Mostrar ${hidden.count === 1 ? 'la mesa oculta' : `las ${hidden.count} mesas ocultas`}${hidden.late > 0 ? `, ${hidden.late} con demora` : ''}`}
+                    >
+                        <MenuIcon name='eye' size={15} />
+                        Mostrar {hidden.count === 1 ? '1 oculta' : `${hidden.count} ocultas`}
+                        {hidden.late > 0 && <span className='register-chip__dot' aria-hidden='true' />}
+                    </button>
+                )
+            }
 
             {/*  LA ALTURA DE LAS FILAS, en el hueco del medio  */}
             {

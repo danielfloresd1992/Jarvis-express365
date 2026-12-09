@@ -37,6 +37,12 @@ const SHAPES = {
     broom: <><path d='M14 3l-4 9' /><path d='M6 12h8l2 9H4z' /><path d='M8 16v5M12 16v5' /></>,
     // trash = «borrar el proceso»
     trash: <><path d='M3 6h18' /><path d='M8 6V4h8v2' /><path d='M6 6l1 14h10l1-14' /><path d='M10 11v5M14 11v5' /></>,
+    // eye = «volver a mostrar» lo que se ocultó (una mesa, el bloque de días anteriores)
+    eye: <><path d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z' /><circle cx='12' cy='12' r='3' /></>,
+    // eyeOff = «ocultar», solo en este equipo: el mismo ojo, tachado
+    eyeOff: <><path d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z' /><circle cx='12' cy='12' r='3' /><path d='M4 4l16 16' /></>,
+    // bringBack = «traer a hoy» una rotación de otro día: la flecha de vuelta de su tecla (RegisterStaleRow)
+    bringBack: <><path d='M9 10 4 15l5 5' /><path d='M20 4v7a4 4 0 0 1-4 4H4' /></>,
 };
 
 

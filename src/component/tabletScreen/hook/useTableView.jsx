@@ -25,6 +25,8 @@ const sameRows = (previous, next) => previous.length === next.length && previous
 
 /*  @param {Array}  records         las rotaciones (useRegisterStore), con las filas en blanco del final
  *  @param {Set}    staleIds        opcional. Los ids de las rotaciones de días anteriores: van aparte (RegisterStaleBlock)
+ *  @param {Set}    hiddenIds       opcional. Las rotaciones que este equipo ocultó (useHiddenRows): no se enseñan, salvo
+ *                                  al buscarlas
  *  @param {string} attentionLimit  el tiempo de referencia de primera atención del local
  *  @param {string} cleaningLimit   el de limpieza
  *  @param {object} dishTypes       el tipo de plato del local (createDishTypes): el tiempo de cada plato
@@ -32,8 +34,9 @@ const sameRows = (previous, next) => previous.length === next.length && previous
  *           view                       { query, show, sort }: lo elegido en la barra
  *           rows                       las filas que se enseñan, ya ordenadas. La MISMA lista mientras no cambie
  *                                      ninguna: la tabla va con 'memo' y no se repinta con cada vuelta del reloj.
- *           counts                     cuántas rotaciones en uso hay de cada clase: { all, open, finished, late }
+ *           counts                     cuántas rotaciones en uso a la vista hay de cada clase: { all, open, finished, late }
  *           shown / inUse              cuántas en uso se enseñan, y cuántas hay
+ *           hidden                     las de hoy ocultas: { ids, count, late, tables, aside } (arrangeRecords)
  *           filtering                  se está buscando o mostrando solo una parte
  *           emptyText                  qué dice la tabla si lo buscado o lo mostrado no deja ninguna fila
  *           setQuery(texto)            buscar (se queda con las cifras)
@@ -41,7 +44,7 @@ const sameRows = (previous, next) => previous.length === next.length && previous
  *           setShow(id) / setSort(id)  elegir qué mostrar (borra la búsqueda) / cómo ordenar
  *           resetFilters()             quitar la búsqueda y lo que se muestra; el orden se queda
  */
-export default function useTableView({ records, staleIds, attentionLimit, cleaningLimit, dishTypes }) {
+export default function useTableView({ records, staleIds, hiddenIds, attentionLimit, cleaningLimit, dishTypes }) {
 
     const [view, setView] = useState(DEFAULT_VIEW);
 
@@ -57,8 +60,8 @@ export default function useTableView({ records, staleIds, attentionLimit, cleani
     const current = useMemo(() => (staleIds?.size > 0 ? records.filter(record => !staleIds.has(record.id)) : records), [records, staleIds]);
 
     const arranged = useMemo(
-        () => arrangeRecords(current, view, { attentionLimit, cleaningLimit, dishTypes, now }),
-        [current, view, attentionLimit, cleaningLimit, dishTypes, now]
+        () => arrangeRecords(current, view, { attentionLimit, cleaningLimit, dishTypes, now, hiddenIds }),
+        [current, view, attentionLimit, cleaningLimit, dishTypes, now, hiddenIds]
     );
 
     // rowsRef = «la lista que tiene la tabla»: solo se cambia si cambian sus filas o su orden
@@ -77,8 +80,9 @@ export default function useTableView({ records, staleIds, attentionLimit, cleani
         counts: arranged.counts,
         shown: arranged.shown,
         inUse: arranged.inUse,
+        hidden: arranged.hidden,
         filtering: view.query !== '' || view.show !== DEFAULT_VIEW.show,
-        emptyText: emptyViewText(view),
+        emptyText: emptyViewText(view, arranged.hidden.aside),
         setQuery,
         clearQuery,
         setShow,

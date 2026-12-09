@@ -16,12 +16,19 @@ import { VERIFIED_FIELDS, isProtected } from '../../../../libs/tickets/rotationL
  *      una hora, de la rotación o de un proceso   Editar · Ahora · Copiar · Pegar       │ Borrar la hora
  *      el ticket o el tipo de plato               Editar · Copiar · Pegar               │ Vaciar la celda
  *      una duración (se calcula: no se escribe)   —                                     │ Copiar · Reportar su demora
- *      la mesa, o la fila fuera de sus celdas     Proceso · Procesos · Toques · Guardar │ Reportar demora · Limpiar la fila
+ *      la mesa, o la fila fuera de sus celdas     Proceso · Procesos · Toques · Guardar │ Reportar demora · Ocultar la mesa ·
+ *                                                                                         Limpiar la fila
  *      un proceso, fuera de sus celdas            Listo en cocina · Entrega · Reportar  │ Marcada antes de estar listo ·
  *                                                                                         Borrar el proceso
  *
  *  Una celda de un proceso añade al final lo de su proceso: reportar su demora de preparación, «Marcada antes de estar
  *  listo» y borrarlo.
+ *
+ *  «Ocultar la mesa» (pedido del usuario, 2026-12-09) la quita de la tabla solo en este equipo, sin guardarla ni
+ *  borrarla (useHiddenRows); «Mostrar N ocultas», en la barra de herramientas, las devuelve. Una oculta solo se ve al
+ *  buscarla, y entonces la misma opción dice «Mostrar la mesa».
+ *
+ *  Las rotaciones de otro día que siguen sin guardar (RegisterStaleRow) llevan el suyo, más corto: staleRowMenuOf.
  *
  *  Lo que no se puede hacer sale apagado, con el porqué en su nota o al pasar el ratón: así se aprende dónde está
  *  cada cosa aunque hoy no toque. «Limpiar la fila» borra sin guardar, y pide un segundo clic.
@@ -93,6 +100,7 @@ const ticketName = (process) => (String(process.ticketNumber ?? '').trim() ? `Ti
  *  @param {object} record   la rotación
  *  @param {object} facts    lo que la fila ya calculó:
  *      free, noTable, takeOut, finished, processesOpen, hasManagers   (booleans)
+ *      canHide, hidden       se puede ocultar en este equipo (sin quien lo recuerde, no sale), y ya lo está
  *      attention, cleaning   { duration ('' sin calcular), late, reported, rejected }: sus dos demoras ('rejected': la
  *                            reportada se invalidó, y se puede enviar otra)
  *      preparationOf(proceso) → { late, reported, rejected, limit, earlyMark, earlyMarkRejected }: la demora de
@@ -101,6 +109,7 @@ const ticketName = (process) => (String(process.ticketNumber ?? '').trim() ? `Ti
  *  @param {object} actions  lo que la fila sabe hacer:
  *      editCell(target) · stamp(target) · copy(texto) · paste(target, clase) · clearCell(target)
  *      addProcess() · toggleProcesses() · openTouches() · save() · reportAttention() · reportCleaning() · clearRow()
+ *      hide() · show()
  *      markProcess(proceso, campo) · reportPreparation(proceso) · reportEarlyMark(proceso) · deleteProcess(proceso)
  *  @returns {{ label, quick, items, footer }} lo que pinta ContextMenu, o null sin target
  */
@@ -167,6 +176,8 @@ function rotationMenu({ record, facts, actions }) {
             reportItem('report-cleaning', 'De limpieza', facts.cleaning, actions.reportCleaning),
             { type: 'separator' },
         ]),
+        //  Ocultarla solo cambia lo que se ve: va aparte de «Limpiar la fila», que sí borra
+        ...(facts.canHide ? [hideItem(facts, actions), { type: 'separator' }] : []),
         {
             id: 'clear-row', label: 'Limpiar la fila', icon: 'broom', danger: true, confirm: CONFIRM_CLEAR,
             disabled: facts.free,
@@ -391,6 +402,79 @@ function earlyMarkItem(process, preparation, actions) {
                 : 'Se sacó de la pantalla de la tablet antes de estar listo en cocina: abre su reporte con el ticket y las horas',
         onSelect: () => actions.reportEarlyMark(process),
     };
+}
+
+// hideItem = «ocultar la mesa solo en este equipo» (useHiddenRows), o devolverla a la tabla si ya está oculta: entonces
+// solo se ve porque se la busca. No se guarda ni se borra nada. Una fila libre no tiene nada que ocultar.
+// 'hint' = lo que se lee al pasar el ratón: por defecto, dónde está la tecla que la devuelve en Mesas.
+function hideItem(facts, actions, hint = 'Sale de la tabla solo en este equipo, sin guardarse ni borrarse. «Mostrar», en la barra de herramientas, la devuelve') {
+    const what = facts.takeOut ? 'el pedido' : 'la mesa';
+    if (facts.hidden) {
+        return { id: 'show-row', label: `Mostrar ${what}`, icon: 'eye', hint: 'Está oculta en este equipo: vuelve a la tabla', onSelect: () => actions.show() };
+    }
+    return {
+        id: 'hide-row', label: `Ocultar ${what}`, icon: 'eyeOff',
+        disabled: facts.free,
+        hint: facts.free ? 'La fila está libre: no hay nada que ocultar' : hint,
+        onSelect: () => actions.hide(),
+    };
+}
+
+
+/*  UNA ROTACIÓN DE OTRO DÍA, SIN GUARDAR (RegisterStaleRow; pedido del usuario, 2026-12-09)
+ *
+ *  Está bloqueada: su menú solo ofrece lo que ya hacen sus teclas —guardarla o, si le falta la mesa o la hora de
+ *  Ocupa, traerla a hoy; y eliminarla— y, como a las de hoy, ocultarla en este equipo.
+ *
+ *      Guardar (o Traer a hoy)   │   Ocultar la mesa · Eliminar la rotación
+ *
+ *  @param {object} record   la rotación
+ *  @param {object} facts    { problem, canBring, verified, canHide, day }: por qué no se puede guardar en su día ('' si
+ *                           se puede), si se puede traer a hoy, si Client365 ya la verificó (no se elimina), si se puede
+ *                           ocultar y su día, ya dicho para leer
+ *  @param {object} actions  save() · bringToToday() · remove() · hide()
+ *  @returns {{ label, quick, items, footer }} lo que pinta ContextMenu
+ */
+export function staleRowMenuOf({ record, facts, actions }) {
+    if (!record) return null;
+
+    const takeOut = record.takeOut === true;
+    const name = tableName(record, { free: false, takeOut, noTable: String(record.tableNumber ?? '').trim() === '' });
+
+    const quick = [
+        facts.problem && facts.canBring
+            ? {
+                id: 'bring', label: 'Traer a hoy para completarla', short: 'Traer a hoy', icon: 'bringBack',
+                hint: `${facts.problem}: en hoy se completa y se guarda`,
+                onSelect: () => actions.bringToToday(),
+            }
+            : {
+                id: 'save', label: 'Guardar la rotación', short: 'Guardar', icon: 'save',
+                disabled: Boolean(facts.problem),
+                hint: facts.problem || 'En Registros de su día, marcada como abandonada',
+                onSelect: () => actions.save(),
+            },
+    ];
+
+    const items = [
+        ...(facts.canHide ? [
+            hideItem({ takeOut, free: false, hidden: false }, actions, 'Sale del bloque solo en este equipo, sin guardarse ni borrarse: sigue pendiente. «Mostrar», en la cabecera del bloque, la devuelve'),
+            { type: 'separator' },
+        ] : []),
+        {
+            id: 'delete-stale', label: 'Eliminar la rotación', icon: 'trash', danger: true,
+            disabled: Boolean(facts.verified),
+            hint: facts.verified ? 'Verificada en Client365: no se elimina, se guarda' : 'Sin guardarla. Antes pregunta: no se puede deshacer',
+            onSelect: () => actions.remove(),
+        },
+    ];
+
+    const footer = {
+        color: ROTATION_COLOR,
+        text: join([name, facts.day, record.hourOccupies && `ocupa ${String(record.hourOccupies).slice(0, 5)}`]),
+    };
+
+    return { label: `Opciones de la fila: ${name}, de otro día`, quick, items, footer };
 }
 
 // deleteProcessItem = «borrar el proceso», como la papelera de su línea (que no pregunta)
