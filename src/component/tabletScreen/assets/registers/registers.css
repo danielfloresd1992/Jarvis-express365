@@ -2787,8 +2787,43 @@ div:has(input) > .register-shift-mark { display: none; }
     height: min(9px, calc(var(--fila-alto, 28px) - 10px));
 }
 
-.register-row-scale + .register-sort {
+.register-row-scale + .register-sort,
+.register-mine-filter + .register-sort {
     margin-left: 0;
+}
+
+/*  CHECKBOX «SOLO MÍAS»: entre la escala de filas y «Ordenar», para ver solo las rotaciones propias en vivo  */
+.register-mine-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 7px;
+    border-radius: 7px;
+    border: 1px solid var(--color-jx-regla2);
+    background: #ffffff;
+    color: var(--color-jx-tinta2);
+    cursor: pointer;
+    user-select: none;
+}
+
+.register-mine-filter:hover {
+    color: var(--color-jx-tinta);
+    border-color: var(--color-jx-tinta2);
+}
+
+.register-mine-filter--active {
+    background: #eef7f0;
+    border-color: var(--color-jx-verde-barra);
+    color: var(--color-jx-verde-texto);
+}
+
+.register-mine-filter__checkbox {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    accent-color: var(--color-jx-verde-barra);
+    cursor: pointer;
 }
 
 .register-row-scale__icon {

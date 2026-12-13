@@ -44,7 +44,7 @@ const sameRows = (previous, next) => previous.length === next.length && previous
  *           setShow(id) / setSort(id)  elegir qué mostrar (borra la búsqueda) / cómo ordenar
  *           resetFilters()             quitar la búsqueda y lo que se muestra; el orden se queda
  */
-export default function useTableView({ records, staleIds, hiddenIds, attentionLimit, cleaningLimit, dishTypes }) {
+export default function useTableView({ records, staleIds, hiddenIds, people = null, userId = null, attentionLimit, cleaningLimit, dishTypes }) {
 
     const [view, setView] = useState(DEFAULT_VIEW);
 
@@ -60,8 +60,8 @@ export default function useTableView({ records, staleIds, hiddenIds, attentionLi
     const current = useMemo(() => (staleIds?.size > 0 ? records.filter(record => !staleIds.has(record.id)) : records), [records, staleIds]);
 
     const arranged = useMemo(
-        () => arrangeRecords(current, view, { attentionLimit, cleaningLimit, dishTypes, now, hiddenIds }),
-        [current, view, attentionLimit, cleaningLimit, dishTypes, now, hiddenIds]
+        () => arrangeRecords(current, view, { attentionLimit, cleaningLimit, dishTypes, now, hiddenIds, people, userId }),
+        [current, view, attentionLimit, cleaningLimit, dishTypes, now, hiddenIds, people, userId]
     );
 
     // rowsRef = «la lista que tiene la tabla»: solo se cambia si cambian sus filas o su orden
@@ -72,7 +72,8 @@ export default function useTableView({ records, staleIds, hiddenIds, attentionLi
     const clearQuery = useCallback(() => setView(previous => ({ ...previous, query: '' })), []);
     const setShow = useCallback((show) => setView(previous => ({ ...previous, show, query: '' })), []);
     const setSort = useCallback((sort) => setView(previous => ({ ...previous, sort })), []);
-    const resetFilters = useCallback(() => setView(previous => ({ ...previous, query: '', show: DEFAULT_VIEW.show })), []);
+    const setOnlyMine = useCallback((onlyMine) => setView(previous => ({ ...previous, onlyMine: Boolean(onlyMine) })), []);
+    const resetFilters = useCallback(() => setView(previous => ({ ...previous, query: '', show: DEFAULT_VIEW.show, onlyMine: false })), []);
 
     return {
         view,
@@ -81,12 +82,13 @@ export default function useTableView({ records, staleIds, hiddenIds, attentionLi
         shown: arranged.shown,
         inUse: arranged.inUse,
         hidden: arranged.hidden,
-        filtering: view.query !== '' || view.show !== DEFAULT_VIEW.show,
+        filtering: view.query !== '' || view.show !== DEFAULT_VIEW.show || Boolean(view.onlyMine),
         emptyText: emptyViewText(view, arranged.hidden.aside),
         setQuery,
         clearQuery,
         setShow,
         setSort,
+        setOnlyMine,
         resetFilters,
     };
 }

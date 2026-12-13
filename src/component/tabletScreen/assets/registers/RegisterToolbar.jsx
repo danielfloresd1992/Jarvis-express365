@@ -60,7 +60,7 @@ const hiddenTitle = ({ count, late, tables }) => [
  *  @param {object}   hidden        opcional. Las mesas de hoy ocultas en este equipo: { count, late, tables } (useTableView)
  *  @param {function} onShowHidden  volver a mostrarlas todas
  */
-export default function RegisterToolbar({ view, counts, onQuery, onClearQuery, onShow, onSort, rowScale, hidden = null, onShowHidden }) {
+export default function RegisterToolbar({ view, counts, onQuery, onClearQuery, onShow, onSort, onOnlyMine, rowScale, hidden = null, onShowHidden }) {
 
     // searching = «se está buscando una mesa»: entonces lo que se muestra no cuenta
     const searching = view.query !== '';
@@ -152,6 +152,25 @@ export default function RegisterToolbar({ view, counts, onQuery, onClearQuery, o
                         onChange={rowScale.change}
                         onReset={rowScale.reset}
                     />
+                )
+            }
+
+            {/*  SOLO MIS ROTACIONES: oculta las que está llevando otro usuario en vivo  */}
+            {
+                onOnlyMine && (
+                    <label
+                        className={`register-mine-filter ${view.onlyMine ? 'register-mine-filter--active' : ''}`}
+                        title='Solo mías: mostrar solo tus rotaciones en vivo y ocultar las de otros usuarios'
+                    >
+                        <input
+                            type='checkbox'
+                            className='register-mine-filter__checkbox'
+                            aria-label='Mostrar solo mis rotaciones'
+                            checked={Boolean(view.onlyMine)}
+                            onChange={event => onOnlyMine(event.target.checked)}
+                        />
+                        <MenuIcon name={view.onlyMine ? 'eyeOff' : 'eye'} size={15} />
+                    </label>
                 )
             }
 

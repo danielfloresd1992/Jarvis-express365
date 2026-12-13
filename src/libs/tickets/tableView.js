@@ -46,7 +46,7 @@ export const SORT_OPTIONS = [
 ];
 
 // DEFAULT_VIEW = «cómo se ve Mesas sin tocar nada»: todas, en el orden de siempre
-export const DEFAULT_VIEW = { query: '', show: 'all', sort: 'arrival' };
+export const DEFAULT_VIEW = { query: '', show: 'all', sort: 'arrival', onlyMine: false };
 
 // QUERY_LENGTH = «cuántas cifras admite el buscador»
 export const QUERY_LENGTH = 4;
@@ -162,6 +162,14 @@ export function sortRecords(records, sort) {
 // NO_HIDDEN = «ninguna oculta»
 const NO_HIDDEN = new Set();
 
+// isOwnRotation = «esta rotación la creó el usuario de esta sesión (o nació aquí y aún no subió)»
+export function isOwnRotation(record, people, userId) {
+    if (!userId) return true;
+    const authorship = people?.get?.(record.id) ?? null;
+    if (!authorship?.createdById) return true;
+    return String(authorship.createdById) === String(userId);
+}
+
 // passesShow = «la rotación entra en lo que se muestra» (Todas, En curso, Terminadas o Con demora), esté oculta o no
 const passesShow = (entry, show) => (
     show === 'open' ? !entry.finished
@@ -195,6 +203,7 @@ const tableLabel = (record) => {
 export function arrangeRecords(records, view = DEFAULT_VIEW, context = {}) {
     const query = cleanQuery(view.query);
     const hiddenIds = context.hiddenIds ?? NO_HIDDEN;
+    const onlyMine = Boolean(view.onlyMine && context.userId);
 
     // used = «las rotaciones en uso, cada una con lo que es»
     const used = records.filter(record => !isFree(record)).map(record => ({
@@ -202,11 +211,15 @@ export function arrangeRecords(records, view = DEFAULT_VIEW, context = {}) {
         finished: isFinished(record),
         late: hasDelay(record, context),
         hidden: hiddenIds.has(record.id),
+        mine: isOwnRotation(record, context.people, context.userId),
     }));
 
+    // scoped = «las que entran según «Solo mías»»
+    const scoped = onlyMine ? used.filter(entry => entry.mine) : used;
+
     // seen = «las que están a la vista»; hiddenOnes = «las que este equipo ocultó»
-    const seen = used.filter(entry => !entry.hidden);
-    const hiddenOnes = used.filter(entry => entry.hidden);
+    const seen = scoped.filter(entry => !entry.hidden);
+    const hiddenOnes = scoped.filter(entry => entry.hidden);
 
     const counts = {
         all: seen.length,
@@ -216,16 +229,17 @@ export function arrangeRecords(records, view = DEFAULT_VIEW, context = {}) {
     };
 
     // keep = «las que se quedan», por lo buscado o por lo que se muestra. Lo buscado encuentra también las ocultas;
-    // las libres solo salen en «Todas».
+    // las libres solo salen en «Todas». Con «Solo mías», las de otro usuario nunca se muestran.
     const byRecord = new Map(used.map(entry => [entry.record, entry]));
     const keep = (record) => {
         const entry = byRecord.get(record);
+        if (onlyMine && entry && !entry.mine) return false;
         if (query) return Boolean(entry) && matchOf(record, query) !== '';
         if (!entry) return view.show === 'all';
         return !entry.hidden && passesShow(entry, view.show);
     };
 
-    const filtered = query || view.show !== 'all' || hiddenOnes.length > 0 ? records.filter(keep) : records;
+    const filtered = query || view.show !== 'all' || onlyMine || hiddenOnes.length > 0 ? records.filter(keep) : records;
     const rows = sortRecords(filtered, view.sort);
 
     const hidden = {
@@ -240,8 +254,8 @@ export function arrangeRecords(records, view = DEFAULT_VIEW, context = {}) {
 }
 
 
-// isDefaultView = «Mesas se ve como sin tocar nada»: sin buscar, todas y por llegada
-export const isDefaultView = (view) => cleanQuery(view.query) === '' && view.show === DEFAULT_VIEW.show && view.sort === DEFAULT_VIEW.sort;
+// isDefaultView = «Mesas se ve como sin tocar nada»: sin buscar, todas, de todos y por llegada
+export const isDefaultView = (view) => cleanQuery(view.query) === '' && view.show === DEFAULT_VIEW.show && view.sort === DEFAULT_VIEW.sort && !view.onlyMine;
 
 
 // rowsText = «unas filas, dicho para leer»: 1 → '1 fila', 3 → '3 filas'
@@ -252,13 +266,14 @@ const rowsText = (count) => `${count} ${count === 1 ? 'fila' : 'filas'}`;
 // en 'hidden' cuántas hay ocultas.
 export function viewSummary(view, { shown, inUse, hidden = 0 }) {
     const query = cleanQuery(view.query);
-    const partial = view.show !== DEFAULT_VIEW.show || hidden > 0;
+    const partial = view.show !== DEFAULT_VIEW.show || Boolean(view.onlyMine) || hidden > 0;
     const howMany = query
         ? (shown === 0 ? `Ninguna fila con «${query}» en el número de mesa` : `${rowsText(shown)} con «${query}» en el número de mesa`)
         : partial ? `Mostrando ${shown} de ${rowsText(inUse)} en uso` : `${rowsText(inUse)} en uso`;
+    const minePart = view.onlyMine ? 'Solo tus rotaciones' : '';
     const hiddenPart = !query && hidden > 0 ? `${hidden} ${hidden === 1 ? 'oculta' : 'ocultas'} en este equipo` : '';
     const order = SORT_OPTIONS.find(option => option.id === view.sort)?.words ?? '';
-    return [howMany, hiddenPart, order, view.sort !== 'arrival' ? 'Las filas libres van siempre al final' : ''].filter(Boolean);
+    return [howMany, minePart, hiddenPart, order, view.sort !== 'arrival' ? 'Las filas libres van siempre al final' : ''].filter(Boolean);
 }
 
 // EMPTY_TEXTS = «qué dice la tabla cuando lo mostrado no deja ninguna fila»; EMPTY_SEEN_TEXTS, lo mismo cuando sí las
@@ -272,5 +287,6 @@ export function emptyViewText(view, hiddenAside = 0) {
     const query = cleanQuery(view.query);
     if (query) return `Ninguna mesa tiene «${query}» en su número`;
     if (hiddenAside > 0) return `${EMPTY_SEEN_TEXTS[view.show] ?? 'Ninguna fila a la vista'}: ${hiddenAside === 1 ? 'hay una oculta' : `hay ${hiddenAside} ocultas`}`;
+    if (view.onlyMine && view.show === 'all') return 'Ninguna rotación tuya en uso';
     return EMPTY_TEXTS[view.show] ?? 'Ninguna fila';
 }

@@ -20,6 +20,7 @@ import useStaleRotations from '../../hook/useStaleRotations.jsx';
 import useHiddenRows from '../../hook/useHiddenRows.jsx';
 import useTableView from '../../hook/useTableView.jsx';
 import useRowScale from '../../hook/useRowScale.jsx';
+import { useSessionUserId } from '../../hook/useSavedRotations.jsx';
 
 
 /*  EL REGISTRO, CON SU BARRA
@@ -86,10 +87,13 @@ export default function Registers({ session, establishment = session.establishme
     const stale = useStaleRotations({ records: store.records, today, establishmentId, closeRecord: store.closeRecord, clearRecord: store.clearRecord, bringToToday: store.bringToToday, isVerified: store.isVerifiedRecord, hiddenRows });
     const addRecoveredHere = useCallback((fields) => addRecovered(fields, establishmentId), [addRecovered, establishmentId]);
 
+    // userId = «quién usa la app ahora»: con él «Solo mías» oculta en Mesas las rotaciones en vivo de otros usuarios
+    const userId = useSessionUserId();
+
     // tableView = «qué filas de Mesas se ven y en qué orden»: lo buscado, lo que se muestra y el orden de la barra de
     // herramientas (useTableView; pedido del usuario, propuesta «A · Barra de herramientas»). Las de días anteriores
     // no entran: van aparte, arriba. Las ocultas tampoco, salvo al buscarlas.
-    const tableView = useTableView({ records: store.records, staleIds: stale?.ids, hiddenIds: hiddenRows.ids, attentionLimit: attention, cleaningLimit: cleaning, dishTypes });
+    const tableView = useTableView({ records: store.records, staleIds: stale?.ids, hiddenIds: hiddenRows.ids, people: store.sync.people, userId, attentionLimit: attention, cleaningLimit: cleaning, dishTypes });
 
     // showHidden = «volver a ver las mesas de hoy que se ocultaron», todas de un clic (la tecla de la barra de herramientas).
     // Las de días anteriores no: esas se muestran desde su bloque.
@@ -171,6 +175,7 @@ export default function Registers({ session, establishment = session.establishme
                     onClearQuery={tableView.clearQuery}
                     onShow={tableView.setShow}
                     onSort={tableView.setSort}
+                    onOnlyMine={tableView.setOnlyMine}
                     rowScale={rowScale}
                     hidden={tableView.hidden}
                     onShowHidden={showHidden}
