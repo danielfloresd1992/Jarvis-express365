@@ -50,3 +50,50 @@
         height: calc(100vh - 52px - var(--titlebar-h) - 4.5rem);
     }
 }
+
+/*  ── MODO TABLA MAXIMIZADA (botón Maximizar en NavBar) ──
+    Oculta la barra superior del registro y la barra de herramientas de Mesas, quita los márgenes
+    exteriores y expande la tabla al máximo disponible entre NavBar y la barra inferior.          */
+html.table-maximized .main-content {
+    padding: 0;
+    padding-left: var(--sidebar-tab-w);
+    padding-bottom: 36px;
+}
+
+html.table-maximized .register-board {
+    height: calc(100vh - 52px - var(--titlebar-h) - 36px);
+    min-height: 200px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+html.table-maximized .register-bar,
+html.table-maximized .register-toolbar {
+    display: none;
+}
+
+html.table-maximized .nav-bar__action-btn--active {
+    background: #eef7f0;
+    color: var(--color-jx-verde-texto);
+}
+
+/*  En modo maximizado el nombre del establecimiento siempre queda visible en NavBar, incluso en ventanas estrechas  */
+html.table-maximized .nav-bar__window-title {
+    display: inline-flex;
+    color: var(--color-jx-tinta);
+    font-weight: 700;
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+@media (max-width: 820px) {
+    html.table-maximized .nav-bar__app-name {
+        display: none;
+    }
+
+    html.table-maximized .nav-bar__window-title::before {
+        display: none;
+    }
+}

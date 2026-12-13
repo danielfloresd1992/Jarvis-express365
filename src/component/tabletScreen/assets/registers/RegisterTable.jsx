@@ -1,13 +1,23 @@
-import { memo, useLayoutEffect, useMemo, useRef } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { WrapperCell } from '../../../cells/GridCells.jsx';
 import { GridNavProvider, useGridNavigation } from '../../../cells/GridNav.jsx';
 import { isBlankRecord } from '../../../../libs/tickets/tableRecords.js';
 import { matchOf, SORT_OPTIONS } from '../../../../libs/tickets/tableView.js';
 import { COLUMNS, tableGrid, columnStripes, headerTint, managersWidth, columnDescription } from './columns.js';
+import MenuIcon from '../../../contextMenu/icons.jsx';
 import RegisterRecordRow from './RegisterRecordRow.jsx';
 import RegisterEmptyNotice from './RegisterEmptyNotice.jsx';
 import RegisterStaleBlock from './RegisterStaleBlock.jsx';
 import './registers.css';
+
+// EMPTY_MANAGERS = «lista vacía estable» cuando la columna de gerentes está oculta (no rompe memo)
+const EMPTY_MANAGERS = [];
+const HIDE_MANAGERS_KEY = 'jarvis:mesas:hide-managers';
+
+const readHideManagers = () => {
+    try { return localStorage.getItem(HIDE_MANAGERS_KEY) === '1'; }
+    catch { return false; }
+};
 
 
 /*  EL REGISTER: las rotaciones de las mesas, y dentro de cada una sus procesos
@@ -82,9 +92,23 @@ function RegisterTable({ records, liveOrders, attentionLimit, cleaningLimit, att
     // liveByKey = «lo que dice ahora mismo el seguimiento de cada pedido», por su key
     const liveByKey = useMemo(() => new Map((liveOrders ?? []).map(order => [order.clave, order])), [liveOrders]);
 
-    // widthOfManagers = «lo que mide la columna de los gerentes» (0 = el local no tiene, y no se pinta).
+    // managersHidden = «columna de gerentes oculta» (en este equipo): las 7 columnas principales ocupan todo el ancho
+    const [managersHidden, setManagersHidden] = useState(readHideManagers);
+    const toggleManagers = () => {
+        setManagersHidden((previous) => {
+            const next = !previous;
+            try { localStorage.setItem(HIDE_MANAGERS_KEY, next ? '1' : '0'); }
+            catch { /* sin almacenamiento, vale para esta sesión */ }
+            return next;
+        });
+    };
+
+    const hasManagers = managers.length > 0;
+    const visibleManagers = hasManagers && !managersHidden ? managers : EMPTY_MANAGERS;
+
+    // widthOfManagers = «lo que mide la columna de los gerentes» (0 = el local no tiene o está oculta, y no se pinta).
     // La rejilla y las franjas dependen de ella, y se arman solo cuando cambia.
-    const widthOfManagers = managersWidth(managers.length);
+    const widthOfManagers = managersWidth(visibleManagers.length);
     const grid = useMemo(() => tableGrid(widthOfManagers), [widthOfManagers]);
     const stripes = useMemo(() => columnStripes(widthOfManagers), [widthOfManagers]);
 
@@ -175,8 +199,35 @@ function RegisterTable({ records, liveOrders, attentionLimit, cleaningLimit, att
                             );
                         })
                     }
-                    {managers.length > 0 && <WrapperCell tall classStyles={`${headerCell} register-rail`} titulo={columnDescription('managers')}>Gerentes</WrapperCell>}
-                    <WrapperCell tall classStyles={`${headerCell} register-rail`} titulo={columnDescription('save')} />
+                    {visibleManagers.length > 0 && (
+                        <WrapperCell tall classStyles={`${headerCell} register-rail`} titulo={columnDescription('managers')}>
+                            <span className='register-managers-header'>
+                                <span>Gerentes</span>
+                                <button
+                                    type='button'
+                                    className='register-managers-toggle'
+                                    onClick={toggleManagers}
+                                    title='Ocultar columna de gerentes'
+                                    aria-label='Ocultar columna de gerentes'
+                                >
+                                    <MenuIcon name='eyeOff' size={14} />
+                                </button>
+                            </span>
+                        </WrapperCell>
+                    )}
+                    <WrapperCell tall classStyles={`${headerCell} register-rail`} titulo={hasManagers && managersHidden ? 'Mostrar columna de gerentes' : columnDescription('save')}>
+                        {hasManagers && managersHidden && (
+                            <button
+                                type='button'
+                                className='register-managers-toggle register-managers-toggle--show'
+                                onClick={toggleManagers}
+                                title='Mostrar columna de gerentes'
+                                aria-label='Mostrar columna de gerentes'
+                            >
+                                <MenuIcon name='eye' size={14} />
+                            </button>
+                        )}
+                    </WrapperCell>
 
                 </div>
 
@@ -195,7 +246,7 @@ function RegisterTable({ records, liveOrders, attentionLimit, cleaningLimit, att
                 }
 
                 {/*  LAS DE DÍAS ANTERIORES, arriba y aparte: bloqueadas, solo guardar o eliminar (y ver sus toques)  */}
-                {stale && <RegisterStaleBlock stale={stale} grid={grid} managers={managers} />}
+                {stale && <RegisterStaleBlock stale={stale} grid={grid} managers={visibleManagers} />}
 
                 {/*  LO BUSCADO O LO MOSTRADO NO DEJA NINGUNA FILA: se dice, con el botón para volver a verlas todas  */}
                 {
@@ -230,7 +281,7 @@ function RegisterTable({ records, liveOrders, attentionLimit, cleaningLimit, att
                             deleteTouch={deleteTouch}
                             onReportDelay={onReportDelay}
                             grid={grid}
-                            managers={managers}
+                            managers={visibleManagers}
                             widthOfManagers={widthOfManagers}
                             establishmentId={establishmentId}
                             authorship={people?.get(record.id) ?? null}

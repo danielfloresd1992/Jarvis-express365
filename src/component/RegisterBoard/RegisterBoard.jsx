@@ -1,9 +1,10 @@
 import './style.css';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { useTabletContext } from '../tabletScreen/tablet.provider.jsx';
 import Registers from '../tabletScreen/assets/registers/Registers.jsx';
 import { REGISTRO_ACTIVO } from '../../libs/tickets/registroDeInferencia.js';
+import { setTableMaximized } from '../../hook/useTableMaximized.js';
 
 
 /*  EL REGISTRO EN EL CENTRO DE HOME
@@ -31,6 +32,9 @@ function RegisterBoard({ fallback }) {
 
     // establishment = «el local en curso», con sus gerentes poblados (Home lo pide entero)
     const establishment = useSelector(state => state.establishment);
+
+    // Al salir de RegisterBoard, restaurar el modo normal para no dejar la clase pegada en <html>
+    useEffect(() => () => setTableMaximized(false), []);
 
     if (!available || away) return fallback;
 

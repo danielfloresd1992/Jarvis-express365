@@ -2826,6 +2826,40 @@ div:has(input) > .register-shift-mark { display: none; }
     cursor: pointer;
 }
 
+/*  OCULTAR / MOSTRAR COLUMNA DE GERENTES EN LA CABECERA DE MESAS  */
+.register-managers-header {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+.register-managers-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--color-jx-tinta2);
+    cursor: pointer;
+}
+
+.register-managers-toggle:hover {
+    background: #ffffff;
+    border-color: var(--color-jx-regla2);
+    color: var(--color-jx-tinta);
+}
+
+.register-managers-toggle--show {
+    background: #eef7f0;
+    border-color: var(--color-jx-verde-barra);
+    color: var(--color-jx-verde-texto);
+}
+
 .register-row-scale__icon {
     flex: none;
 }

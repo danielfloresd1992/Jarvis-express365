@@ -13,6 +13,7 @@ import TabletButton from '../tabletButton/TabletButton.jsx';
 import InboxButton from '../inbox/InboxButton.jsx';
 import WindowControls from '../titleBar/WindowControls.jsx';
 import SwitchUserController from '../SwitchUser/switchUser.controller.jsx';
+import { useTableMaximized } from '../../hook/useTableMaximized.js';
 
 
 /*  LA BARRA DE ARRIBA, QUE EN EL ESCRITORIO ES TAMBIÉN LA DE LA VENTANA
@@ -40,6 +41,9 @@ function NavBar({ clearLocal, boxModal }) {
 
     const navigate = useNavigate();
     const userSelet = useSelector(state => state.user);
+    const establishment = useSelector(state => state.establishment);
+    const hasProcessRegister = useSelector(state => state.locals?.find(local => local._id === establishment?._id)?.processRegister === true);
+    const { maximized, toggle: toggleMaximized } = useTableMaximized();
     const dispatch = useDispatch();
 
 
@@ -143,8 +147,12 @@ function NavBar({ clearLocal, boxModal }) {
             <div className='nav-bar__left'>
                 <div className='nav-bar__brand'>
                     <span className='nav-bar__app-name'>JarvisExpress</span>
-                    {/*  El nombre de la ventana, el que la gente conoce en las estaciones: solo en el escritorio  */}
-                    {IS_ELECTRON && <span className='nav-bar__window-title'>Reportes de alertas</span>}
+                    {/*  Nombre del establecimiento activo en el sitio del título de la ventana  */}
+                    {(establishment?.name || IS_ELECTRON) && (
+                        <span className='nav-bar__window-title' title={establishment?.name || 'Reportes de alertas'}>
+                            {establishment?.name || 'Reportes de alertas'}
+                        </span>
+                    )}
                 </div>
             </div>
 
@@ -154,6 +162,36 @@ function NavBar({ clearLocal, boxModal }) {
             </div>
 
             <ul className='nav-bar__actions'>
+                {/* Maximizar / restaurar la tabla de Mesas ocultando sus cabeceras */}
+                {!isMobile && hasProcessRegister && (
+                    <li>
+                        <button
+                            type='button'
+                            className={`nav-bar__action-btn ${maximized ? 'nav-bar__action-btn--active' : ''}`}
+                            onClick={toggleMaximized}
+                            aria-pressed={maximized}
+                            title={maximized ? 'Restaurar cabeceras de la tabla' : 'Maximizar tabla y ocultar cabeceras'}
+                        >
+                            {maximized ? (
+                                <svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round' aria-hidden='true'>
+                                    <path d='M8 3v3a2 2 0 0 1-2 2H3' />
+                                    <path d='M21 8h-3a2 2 0 0 1-2-2V3' />
+                                    <path d='M3 16h3a2 2 0 0 1 2 2v3' />
+                                    <path d='M16 21v-3a2 2 0 0 1 2-2h3' />
+                                </svg>
+                            ) : (
+                                <svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round' aria-hidden='true'>
+                                    <path d='M15 3h6v6' />
+                                    <path d='M9 21H3v-6' />
+                                    <path d='M21 3l-7 7' />
+                                    <path d='M3 21l7-7' />
+                                </svg>
+                            )}
+                            <span className='nav-bar__label'>{maximized ? 'Restaurar' : 'Maximizar'}</span>
+                        </button>
+                    </li>
+                )}
+
                 {/* Sacar / quitar la ventana de la tablet. Trae su propio <li> y
                     solo se pinta dentro de la aplicación de escritorio. */}
                 <TabletButton />

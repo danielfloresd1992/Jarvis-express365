@@ -8,7 +8,7 @@
 
 export default function RegisterBar({ children }) {
     return (
-        <div className='shrink-0 flex flex-wrap items-center gap-1.5 px-2 py-1.5 bg-jx-panel border-b border-jx-regla2' style={{ WebkitAppRegion: 'no-drag' }}>
+        <div className='register-bar shrink-0 flex flex-wrap items-center gap-1.5 px-2 py-1.5 bg-jx-panel border-b border-jx-regla2' style={{ WebkitAppRegion: 'no-drag' }}>
             {children}
         </div>
     );
