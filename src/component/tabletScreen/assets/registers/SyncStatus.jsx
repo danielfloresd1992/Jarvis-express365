@@ -35,9 +35,9 @@ export default function SyncStatus({ status }) {
     const { pill, dot } = LOOKS[look];
 
     return (
-        <span role='status' aria-live='polite' title={title} className={`inline-flex items-center gap-1.5 shrink-0 h-7 px-2.5 rounded-full border text-[11px] font-semibold whitespace-nowrap ${pill}`}>
+        <span role='status' aria-live='polite' title={title} className={`register-sync inline-flex items-center gap-1.5 shrink-0 h-7 px-2.5 rounded-full border text-[11px] font-semibold whitespace-nowrap ${pill}`}>
             <span aria-hidden='true' className={`w-1.5 h-1.5 rounded-full ${dot}`} />
-            {text}
+            <span className='register-sync__text'>{text}</span>
         </span>
     );
 }

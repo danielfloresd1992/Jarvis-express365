@@ -14,6 +14,7 @@ import {
 import { createEmptyGrid, updateProcessGrid, getGridRows } from '../src/libs/inference/processGrid.js';
 import { createTracker, advance } from '../src/libs/tracking/cardTracker.js';
 import { applyPixelSignals } from '../src/libs/tracking/cardReconcile.js';
+import { TICKET_MODES, applyTicketMode } from '../src/libs/inference/ticketMode.js';
 import { comparar } from './comparar.mjs';
 
 
@@ -206,4 +207,40 @@ test('parseModelResponse + comparar puntúan aciertos, inventados, tipo y listo'
     assert.equal(score.tipoAciertos, 1);
     assert.equal(score.listoAciertos, 1);
     assert.equal(score.inventados.length, 0);
+});
+
+
+// ── 7 · MODOS DE FILTRADO DE TICKETS EN LA TABLET ──────────────────────
+
+test('applyTicketMode soporta modo normal, forzar #ticket e ignorar sin mesa (Take Out)', () => {
+    const sampleTickets = [
+        { ticket: '142', mesa: '55', mesaFiable: true, tiempo: '2:10', tipo: 'Entree', listo: false },
+        { ticket: '143', mesa: 'B7', mesaFiable: true, tiempo: '1:05', tipo: 'App', listo: false },
+        { ticket: '138', mesa: '#138', mesaFiable: false, tiempo: '0:40', tipo: 'Entree', listo: false },
+        { ticket: '139', mesa: '', mesaFiable: false, tiempo: '0:30', tipo: 'Entree', listo: false },
+        { ticket: '', mesa: '14', mesaFiable: true, tiempo: '0:20', tipo: 'Entree', listo: false },
+    ];
+
+    // Normal: sin cambios
+    const normal = applyTicketMode(sampleTickets, TICKET_MODES.all);
+    assert.equal(normal, sampleTickets);
+
+    // Forzar #ticket: todos los que tienen número de ticket entran como '#ticket' y mesaFiable = false
+    const forced = applyTicketMode(sampleTickets, TICKET_MODES.forceTicket);
+    assert.deepEqual(
+        forced.map(item => [item.ticket, item.mesa, item.mesaFiable]),
+        [
+            ['142', '#142', false],
+            ['143', '#143', false],
+            ['138', '#138', false],
+            ['139', '#139', false],
+        ],
+    );
+
+    // Solo mesas: ignora '#138' y mesa vacía (Take Out)
+    const tablesOnly = applyTicketMode(sampleTickets, TICKET_MODES.tablesOnly);
+    assert.deepEqual(
+        tablesOnly.map(item => item.mesa),
+        ['55', 'B7', '14'],
+    );
 });

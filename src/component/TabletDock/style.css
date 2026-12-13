@@ -54,6 +54,7 @@
 .tablet-dock__actions {
     flex-shrink: 0;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
     padding: 0 0.7rem 0.65rem;

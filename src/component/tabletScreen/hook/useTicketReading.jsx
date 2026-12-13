@@ -5,6 +5,7 @@ import { runInferenceOnce, startInferenceLoop } from '../../../libs/inference/in
 import { updateScreenTickets } from '../../../libs/inference/screenTickets.js';
 import { shouldSkipInference } from '../../../libs/tracking/screenDiff.js';
 import { filterByTrackerConsensus } from '../../../libs/inference/readingGuard.js';
+import { TICKET_MODES, normalizeTicketMode, applyTicketMode } from '../../../libs/inference/ticketMode.js';
 
 
 /*  LA LECTURA DE TICKETS: EL BUCLE DE INFERENCIA
@@ -24,6 +25,9 @@ import { filterByTrackerConsensus } from '../../../libs/inference/readingGuard.j
 
 // MODE_IA_KEY = «la llave donde se recuerda si la lectura está activada»
 const MODE_IA_KEY = 'tablet:modo-ia';
+
+// TICKET_MODE_KEY = «la llave donde se recuerda cómo filtrar los tickets leídos» ('all' | 'forceTicket' | 'tablesOnly')
+const TICKET_MODE_KEY = 'tablet:modo-tickets';
 
 // AI_TIMEOUT_MS = «tiempo máximo que se espera al modelo por cada lectura, en milisegundos»
 // Del '.env' solo queda esto: VITE_AI_TIMEOUT_S, cuántos segundos se le espera por lectura (opcional).
@@ -52,6 +56,12 @@ const CAUSES_TO_CHECK_AGAIN = ['network', 'cors', 'model-rejected', 'auth', 'no-
 function readSavedModeIA() {
     try { return localStorage.getItem(MODE_IA_KEY) !== '0'; }
     catch { return true; }
+}
+
+// readSavedTicketMode = «leer el modo de filtrado de tickets guardado»
+function readSavedTicketMode() {
+    try { return normalizeTicketMode(localStorage.getItem(TICKET_MODE_KEY)); }
+    catch { return TICKET_MODES.all; }
 }
 
 
@@ -124,6 +134,16 @@ function useTicketReading({ tablet, ai, cards = null }) {
         try { localStorage.setItem(MODE_IA_KEY, modeIA ? '1' : '0'); }
         catch { /* es una comodidad: sin almacenamiento, vale para esta sesión */ }
     }, [modeIA]);
+
+    //  MODO DE TICKETS. Permite forzar todos los tickets a '#ticket' o ignorar los sin mesa / Take Out.
+    const [ticketMode, setTicketModeState] = useState(readSavedTicketMode);
+    const ticketModeRef = useRef(ticketMode);
+
+    useEffect(() => {
+        ticketModeRef.current = ticketMode;
+        try { localStorage.setItem(TICKET_MODE_KEY, ticketMode); }
+        catch { /* sin almacenamiento, vale para esta sesión */ }
+    }, [ticketMode]);
 
 
     //  LO QUE SE PINTA DE LA LECTURA, en la barra de arriba
@@ -301,14 +321,15 @@ function useTicketReading({ tablet, ai, cards = null }) {
             lastSentAtRef.current = Date.now();
         }
 
-        //  STEP 5 · consenso con píxeles y actualización de los tickets en pantalla
+        //  STEP 5 · consenso con píxeles, modo de tickets y actualización de los tickets en pantalla
         const consensusTickets = filterByTrackerConsensus(
             result.tickets,
             currentScreen,
             cards?.trackerRef?.current ?? null,
         );
+        const filteredTickets = applyTicketMode(consensusTickets, ticketModeRef.current);
         // screen = «la pantalla, ya leída»: { byKey: Map nuevo, all: todos sus tickets }
-        const screen = updateScreenTickets(screenTicketsRef.current, consensusTickets);
+        const screen = updateScreenTickets(screenTicketsRef.current, filteredTickets);
         screenTicketsRef.current = screen.byKey;
 
         //  HACIA EL STEP 6. Aquí solo se ENTREGA: quien analiza, compara y sigue cada pedido es
@@ -378,9 +399,23 @@ function useTicketReading({ tablet, ai, cards = null }) {
 
 
 
+    // setTicketMode = «cambiar el modo de filtrado de tickets»
+    // Limpia la memoria de pantalla y el diff visual para que la siguiente vuelta relea enseguida con el nuevo modo.
+    const setTicketMode = (nextMode) => {
+        const normalized = normalizeTicketMode(nextMode);
+        ticketModeRef.current = normalized;
+        screenTicketsRef.current = new Map();
+        lastSentScreenRef.current = null;
+        lastSentAtRef.current = 0;
+        setTicketModeState(normalized);
+    };
+
     return {
         modeIA,
         toggleModeIA: () => setModeIA(active => !active),
+
+        ticketMode,
+        setTicketMode,
 
         readingTime,
         lastError,

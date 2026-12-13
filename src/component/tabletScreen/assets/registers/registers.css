@@ -2860,6 +2860,147 @@ div:has(input) > .register-shift-mark { display: none; }
     color: var(--color-jx-verde-texto);
 }
 
+/*  ═══════════════════════════════════════════════════════════════════════════
+    OPCIÓN A · COMPACTACIÓN PROGRESIVA EN 2 FILAS FIJAS (@container)
+    Reacciona al ancho real de .register-board__registers (también con el panel
+    de inferencia abierto) para evitar que RegisterBar y RegisterToolbar salten
+    a 4 filas apiladas en ventanas medianas o estrechas.
+    ═══════════════════════════════════════════════════════════════════════════ */
+@container register-panel (max-width: 1120px) {
+    .register-bar {
+        flex-wrap: nowrap;
+        gap: 6px;
+        padding: 5px 8px;
+        overflow: hidden;
+    }
+
+    .register-establishment {
+        min-width: 0;
+        flex: 1 1 72px;
+    }
+
+    .register-establishment__name {
+        max-width: 100%;
+    }
+
+    .register-totals {
+        gap: 6px;
+    }
+
+    .register-meter {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 28px;
+        padding: 0 8px;
+        border: 1px solid var(--color-jx-regla2);
+        border-radius: 7px;
+        background: #ffffff;
+    }
+
+    .register-meter__body {
+        display: inline-flex;
+        align-items: center;
+        gap: 0;
+        min-width: 0;
+    }
+
+    .register-meter__value {
+        font-size: 13px;
+        line-height: 1;
+    }
+
+    .register-meter__label {
+        font-size: 11px;
+        white-space: nowrap;
+    }
+
+    .register-meter__track,
+    .register-meter__legend {
+        display: none;
+    }
+
+    .register-toolbar {
+        flex-wrap: nowrap;
+        gap: 6px;
+        padding: 5px 8px;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .register-toolbar::-webkit-scrollbar {
+        display: none;
+    }
+
+    .register-search {
+        width: 122px;
+        min-width: 96px;
+        flex: 0 1 122px;
+    }
+
+    .register-chips {
+        gap: 4px;
+        flex-shrink: 0;
+    }
+
+    .register-chip {
+        padding: 0 7px;
+        font-size: 11px;
+        gap: 4px;
+    }
+
+    .register-row-scale {
+        padding: 0 6px;
+        gap: 5px;
+    }
+
+    .register-row-scale__range {
+        width: 58px;
+    }
+
+    .register-sort {
+        gap: 4px;
+    }
+
+    .register-sort__label {
+        display: none;
+    }
+
+    .register-sort__option {
+        padding: 0 7px;
+        font-size: 11px;
+    }
+}
+
+@container register-panel (max-width: 840px) {
+    .register-establishment {
+        display: none;
+    }
+
+    .register-sync {
+        padding-left: 8px;
+        padding-right: 8px;
+    }
+
+    .register-sync__text {
+        display: none;
+    }
+
+    .register-row-scale__range {
+        display: none;
+    }
+
+    .register-search {
+        width: 96px;
+        min-width: 82px;
+    }
+
+    .register-chip {
+        padding: 0 6px;
+        font-size: 10.5px;
+    }
+}
+
 .register-row-scale__icon {
     flex: none;
 }

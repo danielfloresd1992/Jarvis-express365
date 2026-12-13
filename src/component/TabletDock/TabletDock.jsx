@@ -6,6 +6,7 @@ import { SIMULACION_DISPONIBLE } from '../../simulador/disponible.js';
 import StatusDot from '../tabletScreen/assets/titleBar/StatusDot.jsx';
 import TabletStatus from '../tabletScreen/assets/titleBar/TabletStatus.jsx';
 import ModeIAButton from '../tabletScreen/assets/titleBar/ModeIAButton.jsx';
+import { TicketModeButtons } from '../tabletScreen/assets/titleBar/TicketModeButtons.jsx';
 import SendCaptureButton from '../tabletScreen/assets/titleBar/SendCaptureButton.jsx';
 import SimulateButton from '../tabletScreen/assets/titleBar/SimulateButton.jsx';
 import ConnectButton from '../tabletScreen/assets/titleBar/ConnectButton.jsx';
@@ -76,6 +77,8 @@ function TabletDock() {
             {/*  LOS BOTONES — en el mismo orden que en la ventana flotante, sin la ✕  */}
             <div className='tablet-dock__actions'>
                 <ModeIAButton active={reading.modeIA} onToggle={reading.toggleModeIA} />
+
+                <TicketModeButtons mode={reading.ticketMode} onChange={reading.setTicketMode} />
 
                 {tablet.connected && <SendCaptureButton sending={capture.sending} sent={capture.result?.ok === true} onSend={capture.send} />}
 

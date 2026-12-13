@@ -18,33 +18,31 @@ import { startServerClock } from "./libs/date_time/serverClock.js";
 const root = ReactDOM.createRoot(document.getElementById("root"));
 
 
-// ── Ahorro de CPU en reposo ─────────────────────────────────────────
-// 1. Ventana oculta (minimizada u otra app al frente): .app-hidden pausa
-//    todas las animaciones (regla en index.css). Electron con
-//    backgroundThrottling desactivado sigue pintando si no se corta acá.
-// 2. Sin interacción durante IDLE_MS: se activa .lite-mode (ya definida
-//    en index.css), que corta animaciones, transiciones y backdrop-filter.
-//    Cualquier toque, tecla o movimiento lo desactiva al instante.
-const IDLE_MS = 60_000;
-const rootElement = document.documentElement;
-let idleTimer = null;
+// ── Mantener la aplicación activa (sin suspensión ni pausa) ──────────
+// Pedido del usuario (2026-12-13): no activar nunca .app-hidden ni .lite-mode
+// al minimizar, ocultar o dejar sin interacción la ventana. En navegadores que
+// soportan Screen Wake Lock, solicita mantener activa la sesión sin romper si
+// el entorno no lo admite o la pestaña no tiene permiso.
+const mantenerAplicacionActiva = () => {
+    const rootElement = document.documentElement;
+    rootElement.classList.remove('app-hidden', 'lite-mode');
 
-const enterLiteMode = () => rootElement.classList.add('lite-mode');
+    if (typeof navigator === 'undefined' || !navigator.wakeLock?.request) return;
 
-const resetIdleTimer = () => {
-    rootElement.classList.remove('lite-mode');
-    clearTimeout(idleTimer);
-    idleTimer = setTimeout(enterLiteMode, IDLE_MS);
-};
+    let wakeLockSentinel = null;
+    const requestWakeLock = () => {
+        navigator.wakeLock.request('screen')
+            .then((sentinel) => {
+                wakeLockSentinel = sentinel;
+            })
+            .catch(() => { /* sin permiso o no disponible en este entorno: no estorba */ });
+    };
 
-const arrancarAhorroDeCpu = () => {
-    ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'].forEach(eventName =>
-        window.addEventListener(eventName, resetIdleTimer, { passive: true })
-    );
-    resetIdleTimer();
-
+    requestWakeLock();
     document.addEventListener('visibilitychange', () => {
-        rootElement.classList.toggle('app-hidden', document.hidden);
+        if (!document.hidden && (!wakeLockSentinel || wakeLockSentinel.released)) {
+            requestWakeLock();
+        }
     });
 };
 
@@ -138,7 +136,7 @@ else if (esVistaTablet) {
 }
 
 else {
-    arrancarAhorroDeCpu();
+    mantenerAplicacionActiva();
 
     // Lo mismo que en la flotante: la hora del servidor para los instantes de Mesas (serverClock.js)
     startServerClock();

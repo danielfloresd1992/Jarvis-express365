@@ -20,6 +20,7 @@ import TabletStatus from './assets/titleBar/TabletStatus.jsx';
 import ReadingIndicator from './assets/titleBar/ReadingIndicator.jsx';
 import TitleBarActions from './assets/titleBar/TitleBarActions.jsx';
 import ModeIAButton from './assets/titleBar/ModeIAButton.jsx';
+import { TicketModeButtons } from './assets/titleBar/TicketModeButtons.jsx';
 import SendCaptureButton from './assets/titleBar/SendCaptureButton.jsx';
 import SimulateButton from './assets/titleBar/SimulateButton.jsx';
 import ConnectButton from './assets/titleBar/ConnectButton.jsx';
@@ -151,6 +152,8 @@ export function RegisterController({ inPanel = false, onClose, onDragBar, onRepo
 
                     <TitleBarActions>
                         <ModeIAButton active={reading.modeIA} onToggle={reading.toggleModeIA} />
+
+                        <TicketModeButtons mode={reading.ticketMode} onChange={reading.setTicketMode} />
 
                         {tablet.connected && <SendCaptureButton sending={capture.sending} sent={capture.result?.ok === true} onSend={capture.send} />}
 
