@@ -996,15 +996,78 @@
 
 .sidebar-tab:hover + .sidebar,
 .sidebar:hover,
-.sidebar--open {
+.sidebar--open,
+.sidebar--pinned {
     transform: none;
     transition-delay: 0s;
 }
 
+@media (min-width: 769px) {
+    html.sidebar-pinned {
+        --sidebar-tab-w: 260px;
+    }
+
+    html.sidebar-pinned .sidebar-tab {
+        display: none;
+    }
+}
+
 .sidebar__header {
-    padding: 1.25rem 1rem 0.75rem;
+    padding: 1rem 0.75rem 0.75rem 1rem;
     border-bottom: 1px solid var(--color-jx-regla);
     flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.sidebar__pin {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border-radius: 7px;
+    border: 1px solid var(--color-jx-borde-campo);
+    background: var(--color-jx-tarjeta);
+    color: var(--color-jx-tinta3);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.sidebar__pin-icon {
+    transform: rotate(45deg);
+    transition: transform 0.15s ease;
+    pointer-events: none;
+}
+
+.sidebar__pin:hover {
+    background: var(--color-jx-arena);
+    color: var(--color-jx-tinta);
+}
+
+.sidebar__pin--active {
+    background: var(--color-jx-verde-suave);
+    border-color: var(--color-jx-verde-barra);
+    color: var(--color-jx-verde-texto);
+}
+
+.sidebar__pin--active:hover {
+    background: color-mix(in srgb, var(--color-jx-verde) 14%, var(--color-jx-tarjeta));
+    border-color: var(--color-jx-verde-barra);
+    color: var(--color-jx-verde-texto);
+}
+
+.sidebar__pin--active .sidebar__pin-icon {
+    transform: rotate(0deg);
+}
+
+.sidebar__pin:focus-visible {
+    outline: 2px solid var(--color-jx-verde-barra);
+    outline-offset: 2px;
 }
 
 .sidebar__local-name {

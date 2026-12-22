@@ -1,7 +1,7 @@
 import { isMobile, isTablet } from 'react-device-detect';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { memo } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { desconnectIo } from '../../store/slices/socketio';
 import { useSaveNoveltie } from '../../hook/useSaveNoveltie';
@@ -12,7 +12,26 @@ import TabletDock from '../TabletDock/TabletDock.jsx';
 
 
 
+const SIDEBAR_PIN_KEY = 'sidebar:fijo';
+
+function readSavedSidebarPin() {
+    try { return localStorage.getItem(SIDEBAR_PIN_KEY) === '1'; }
+    catch { return false; }
+}
+
 function AsideBar({ clearLocal, selectNovelty, openBoleanSidebar, onToggleSidebar }) {
+
+    const [pinned, setPinned] = useState(readSavedSidebarPin);
+
+    useEffect(() => {
+        const active = pinned && !isMobile;
+        document.documentElement.classList.toggle('sidebar-pinned', active);
+        try { localStorage.setItem(SIDEBAR_PIN_KEY, pinned ? '1' : '0'); }
+        catch { /* sin almacenamiento, vale para esta sesión */ }
+        return () => document.documentElement.classList.remove('sidebar-pinned');
+    }, [pinned]);
+
+    const togglePin = () => setPinned(current => !current);
 
     const establishment = useSelector(state => state.establishment);
     let isLocalVisivility = establishment ? true : false;
@@ -69,16 +88,16 @@ function AsideBar({ clearLocal, selectNovelty, openBoleanSidebar, onToggleSideba
     return (
         <>
             {/* Overlay for mobile 'sidebar--open' */}
-            {openBoleanSidebar && <div className='sidebar-overlay' onClick={() => selectNovelty('')} />}
+            {openBoleanSidebar && !pinned && <div className='sidebar-overlay' onClick={() => selectNovelty('')} />}
 
             {/*  La pestaña que asoma a la izquierda. Al pasar el ratón despliega la barra (todo en CSS:
                  '.sidebar-tab:hover + .sidebar' en App.css, por eso va JUSTO antes del <aside>); un
                  toque o un clic la deja abierta, que es lo que sirve en el teléfono.  */}
-            <button type='button' className='sidebar-tab' onClick={onToggleSidebar} aria-expanded={openBoleanSidebar}>
+            <button type='button' className='sidebar-tab' onClick={onToggleSidebar} aria-expanded={openBoleanSidebar || pinned}>
                 Menú
             </button>
 
-            <aside className={`sidebar ${!MODE_REGISTER || openBoleanSidebar ? 'sidebar--open' : ''}`}>
+            <aside className={`sidebar ${!MODE_REGISTER || openBoleanSidebar || pinned ? 'sidebar--open' : ''} ${pinned ? 'sidebar--pinned' : ''}`}>
                 {/* Local name header */}
                 <div className='sidebar__header'>
                     {!isMobile || isTablet ? (
@@ -86,6 +105,22 @@ function AsideBar({ clearLocal, selectNovelty, openBoleanSidebar, onToggleSideba
                             ? <h2 className='sidebar__local-name'>{establishment?.name}</h2>
                             : <h2 className='sidebar__local-name sidebar__local-name--waiting'>Esperando...</h2>
                     ) : null}
+
+                    {!isMobile && (
+                        <button
+                            type='button'
+                            className={`sidebar__pin ${pinned ? 'sidebar__pin--active' : ''}`}
+                            onClick={togglePin}
+                            aria-pressed={pinned}
+                            aria-label={pinned ? 'Desfijar barra lateral' : 'Fijar barra lateral'}
+                            title={pinned ? 'Desfijar barra lateral' : 'Fijar barra lateral para dejarla visible'}
+                        >
+                            <svg className='sidebar__pin-icon' width='15' height='15' viewBox='0 0 24 24' fill={pinned ? 'currentColor' : 'none'} stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round' aria-hidden='true'>
+                                <path d='M12 17v5' />
+                                <path d='M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z' />
+                            </svg>
+                        </button>
+                    )}
                 </div>
 
                 {/* Navigation section */}

@@ -85,6 +85,7 @@ export default function RegisterProcessList({ record, liveByKey, writeProcess, d
                             process={process}
                             live={process.key ? liveByKey.get(process.key) : undefined}
                             dishOptions={dishTypes?.options}
+                            limitOf={dishName => dishTypes?.limitOf(dishName, shift) ?? ''}
                             limit={dishTypes?.limitOf(process.dishType, shift) ?? ''}
                             waitingTooLong={overdue?.[`prep:${process.id}`] === true}
                             onReportPreparation={() => onReportPreparation?.(process)}

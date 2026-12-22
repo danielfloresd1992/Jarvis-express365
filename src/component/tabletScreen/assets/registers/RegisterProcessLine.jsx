@@ -3,6 +3,7 @@ import { getTimeReport } from '../../../../libs/date_time/calculate_time.js';
 import { PROCESS_GRID } from './columns.js';
 import { ALARM_COLOR } from './alarm.js';
 import { DISH_TYPES, optionsWith } from '../../../../libs/tickets/dishTypes.js';
+import DishTypeCombobox from './DishTypeCombobox.jsx';
 import PreparationAlert, { missingForPreparation, isPreparationLate } from './PreparationAlert.jsx';
 import ReportedFlag from './ReportedFlag.jsx';
 import EarlyMarkFlag from './EarlyMarkFlag.jsx';
@@ -63,7 +64,7 @@ const durationBetween = (from, to) => (from && to ? getTimeReport(from, to).time
  *  @param {function} onReportEarlyMark    pedir el de «Marcada antes de estar listo»: la X de su bandera pirata
  *  @param {Map}      novelties       opcional. Las novedades enlazadas, enteras (useLinkedNovelties): ver 'linked'
  */
-export default function RegisterProcessLine({ process, live, onWrite, onDelete, dishOptions = DISH_TYPES, limit = '', waitingTooLong = false, onReportPreparation, onReportEarlyMark, novelties }) {
+export default function RegisterProcessLine({ process, live, onWrite, onDelete, dishOptions = DISH_TYPES, limitOf, limit = '', waitingTooLong = false, onReportPreparation, onReportEarlyMark, novelties }) {
 
     // write = «anotar un dato de esta línea», o nada si solo se mira (sin 'onWrite': las celdas no se editan)
     const write = (field) => (onWrite ? (value) => onWrite(field, value) : undefined);
@@ -140,23 +141,20 @@ export default function RegisterProcessLine({ process, live, onWrite, onDelete, 
                 />
             </WrapperCell>
 
-            {/*  El tipo de plato: los platos de la carta del local o, si no tiene, los del formato del Excel (dishTypes.js).
+            {/*  El tipo de plato: buscador con Fuse.js sobre la carta del local o, si no tiene, los del formato del Excel (dishTypes.js).
                  Uno que ya no esté entre ellos se sigue viendo (optionsWith).  */}
             <WrapperCell classStyles='text-jx-tinta'>
-                <select
-                    className='w-full h-full text-center bg-transparent cursor-pointer'
-                    data-grid-cell='true'
-                    data-row={`p:${process.id}`}
-                    data-col='dishType'
+                <DishTypeCombobox
                     value={process.dishType}
+                    options={optionsWith(dishOptions, process.dishType)}
+                    limitOf={limitOf}
                     disabled={!onWrite}
-                    onChange={event => write('dishType')?.(event.target.value)}
-                    title={process.dishType || undefined}
-                    aria-label='Tipo de plato'
-                >
-                    <option value=''>-</option>
-                    {optionsWith(dishOptions, process.dishType).map(type => <option key={type} value={type}>{type}</option>)}
-                </select>
+                    onChange={nextValue => write('dishType')?.(nextValue)}
+                    dataGridCell
+                    dataRow={`p:${process.id}`}
+                    dataCol='dishType'
+                    ariaLabel='Tipo de plato'
+                />
             </WrapperCell>
 
             <WrapperCell

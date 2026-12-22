@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import './style.css';
 import { useTabletContext } from '../tabletScreen/tablet.provider.jsx';
 import { describeAiServer } from '../tabletScreen/hook/useAiServer.jsx';
@@ -6,7 +7,8 @@ import { SIMULACION_DISPONIBLE } from '../../simulador/disponible.js';
 import StatusDot from '../tabletScreen/assets/titleBar/StatusDot.jsx';
 import TabletStatus from '../tabletScreen/assets/titleBar/TabletStatus.jsx';
 import ModeIAButton from '../tabletScreen/assets/titleBar/ModeIAButton.jsx';
-import { TicketModeButtons } from '../tabletScreen/assets/titleBar/TicketModeButtons.jsx';
+import { TicketModeMenu } from '../tabletScreen/assets/titleBar/TicketModeMenu.jsx';
+import { ControlButton, TabletNavBar } from '../tabletScreen/assets/titleBar/ControlButton.jsx';
 import SendCaptureButton from '../tabletScreen/assets/titleBar/SendCaptureButton.jsx';
 import SimulateButton from '../tabletScreen/assets/titleBar/SimulateButton.jsx';
 import ConnectButton from '../tabletScreen/assets/titleBar/ConnectButton.jsx';
@@ -36,6 +38,12 @@ import TabletAway from './TabletAway.jsx';
 function TabletDock() {
 
     const { available, away, session } = useTabletContext();
+    const [controlActive, setControlActive] = useState(false);
+    const canControl = Boolean(session?.tablet?.connected && !session?.tablet?.simulated);
+
+    useEffect(() => {
+        if (!canControl) setControlActive(false);
+    }, [canControl]);
 
     //  En el teléfono no hay tablet.
     if (!available) return null;
@@ -72,15 +80,17 @@ function TabletDock() {
                     aiText={describeAiServer(ai.server)}
                     aiFailed={ai.server?.active === false}
                 />
+
+                <TicketModeMenu mode={reading.ticketMode} onChange={reading.setTicketMode} tablet={tablet} />
             </header>
 
             {/*  LOS BOTONES — en el mismo orden que en la ventana flotante, sin la ✕  */}
             <div className='tablet-dock__actions'>
                 <ModeIAButton active={reading.modeIA} onToggle={reading.toggleModeIA} />
 
-                <TicketModeButtons mode={reading.ticketMode} onChange={reading.setTicketMode} />
-
                 {tablet.connected && <SendCaptureButton sending={capture.sending} sent={capture.result?.ok === true} onSend={capture.send} />}
+
+                {canControl && <ControlButton active={controlActive} onToggle={() => setControlActive(current => !current)} />}
 
                 {SIMULACION_DISPONIBLE && !tablet.connected && <SimulateButton disabled={tablet.connecting} onSimulate={tablet.connectSimulator} />}
 
@@ -104,8 +114,15 @@ function TabletDock() {
                     canMove={drag.canMove}
                     onMouseDown={drag.start}
                     onLoad={drag.measure}
+                    controlActive={controlActive && canControl}
+                    streaming={tablet.streaming}
+                    onPointer={tablet.sendPointer}
+                    onTap={tablet.sendTap}
+                    onSwipe={tablet.sendSwipe}
                 />
             </div>
+
+            {controlActive && canControl && <TabletNavBar onKey={tablet.sendKey} />}
 
             {/*  ABAJO — el zoom  */}
             <ZoomBar>

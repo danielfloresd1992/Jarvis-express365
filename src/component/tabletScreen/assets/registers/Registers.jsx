@@ -157,6 +157,7 @@ export default function Registers({ session, establishment = session.establishme
                     defaultShift={shift}
                     shiftOf={shiftOf}
                     dishOptions={dishTypes.options}
+                    dishTypes={dishTypes}
                 />
             </RegisterTabPanel>
 

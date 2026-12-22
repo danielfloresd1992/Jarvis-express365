@@ -2,6 +2,7 @@ import { WrapperText } from '../../../cells/GridCells.jsx';
 import { DISH_TYPES, optionsWith } from '../../../../libs/tickets/dishTypes.js';
 import SavedTextInput from './SavedTextInput.jsx';
 import RegisterSavedNewProcess from './RegisterSavedNewProcess.jsx';
+import DishTypeCombobox from './DishTypeCombobox.jsx';
 
 
 /*  LOS PROCESOS DE UNA ROTACIÓN GUARDADA, DESPLEGADOS (pestaña «Registros»)
@@ -34,7 +35,7 @@ const HOURS = [
  *  @param {function} onAdd      opcional. Añade un ticket: (ticket) => Promise. No llega en una verificada ni en un
  *                               pedido para llevar; con él, al pie va «Añadir ticket» (RegisterSavedNewProcess)
  */
-export default function RegisterSavedProcesses({ processes, onEdit, dishOptions = DISH_TYPES, onAdd }) {
+export default function RegisterSavedProcesses({ processes, onEdit, dishOptions = DISH_TYPES, limitOf, onAdd }) {
     return (
         <div className='register-saved-processes' aria-label='Procesos de esta mesa'>
 
@@ -55,17 +56,15 @@ export default function RegisterSavedProcesses({ processes, onEdit, dishOptions 
                         <div key={process._id ?? position} className='register-saved-processes__row'>
                             <SavedTextInput value={process.ticketNumber} onCommit={edit?.('ticketNumber')} label='Número de ticket' />
 
-                            <select
+                            <DishTypeCombobox
                                 className='register-saved-input'
                                 value={process.dishType}
+                                options={optionsWith(dishOptions, process.dishType)}
+                                limitOf={limitOf}
                                 disabled={!edit}
-                                onChange={event => edit('dishType')(event.target.value)}
-                                title={process.dishType || undefined}
-                                aria-label='Tipo de plato'
-                            >
-                                <option value=''>-</option>
-                                {optionsWith(dishOptions, process.dishType).map(type => <option key={type} value={type}>{type}</option>)}
-                            </select>
+                                onChange={nextValue => edit?.('dishType')(nextValue)}
+                                ariaLabel='Tipo de plato'
+                            />
 
                             {HOURS.map(hour => <WrapperText key={hour.id} value={process[hour.id]} updateValue={edit?.(hour.id)} compact />)}
                         </div>
@@ -76,7 +75,7 @@ export default function RegisterSavedProcesses({ processes, onEdit, dishOptions 
             {/*  Sin ninguno y sin poder añadir no se llega aquí: la cápsula «0 procesos» no se abre  */}
             {processes.length === 0 && <div className='register-saved-processes__empty'>Esta rotación todavía no tiene tickets</div>}
 
-            {onAdd && <RegisterSavedNewProcess hours={HOURS} dishOptions={dishOptions} onSave={onAdd} />}
+            {onAdd && <RegisterSavedNewProcess hours={HOURS} dishOptions={dishOptions} limitOf={limitOf} onSave={onAdd} />}
         </div>
     );
 }

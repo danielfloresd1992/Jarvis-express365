@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { DISH_TYPES, optionsWith } from '../../../../libs/tickets/dishTypes.js';
 import RecoveredTimeCell from './RecoveredTimeCell.jsx';
+import DishTypeCombobox from './DishTypeCombobox.jsx';
 
 
 /*  AÑADIR UN TICKET A UNA ROTACIÓN GUARDADA (pestaña «Registros»)
@@ -28,7 +29,7 @@ const EMPTY_TIMES = { orderTaking: '', markedReadyOnTablet: '', readyInTheKitche
  *  @param {Array}    dishOptions  las opciones del tipo de plato (dishTypes.js)
  *  @param {function} onSave       añade el ticket: ({ ticketNumber, dishType, …horas }) => Promise
  */
-export default function RegisterSavedNewProcess({ hours, dishOptions = DISH_TYPES, onSave }) {
+export default function RegisterSavedNewProcess({ hours, dishOptions = DISH_TYPES, limitOf, onSave }) {
 
     // open = «la fila para escribir el ticket está abierta»
     const [open, setOpen] = useState(false);
@@ -107,10 +108,15 @@ export default function RegisterSavedNewProcess({ hours, dishOptions = DISH_TYPE
                     disabled={saving}
                 />
 
-                <select className='register-saved-input' value={dishType} onChange={event => setDishType(event.target.value)} aria-label='Tipo de plato del ticket nuevo' disabled={saving}>
-                    <option value=''>-</option>
-                    {optionsWith(dishOptions, dishType).map(type => <option key={type} value={type}>{type}</option>)}
-                </select>
+                <DishTypeCombobox
+                    className='register-saved-input'
+                    value={dishType}
+                    options={optionsWith(dishOptions, dishType)}
+                    limitOf={limitOf}
+                    onChange={nextValue => setDishType(nextValue)}
+                    ariaLabel='Tipo de plato del ticket nuevo'
+                    disabled={saving}
+                />
 
                 {
                     hours.map(hour => (

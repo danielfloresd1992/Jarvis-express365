@@ -3054,3 +3054,143 @@ div:has(input) > .register-shift-mark { display: none; }
     color: var(--color-jx-tinta3);
     cursor: default;
 }
+
+
+/* ═══════════════════════════════════════════════
+   BUSCADOR DE TIPO DE PLATO (DishTypeCombobox)
+   ═══════════════════════════════════════════════ */
+
+.dish-combobox {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+}
+
+.dish-combobox__input {
+    width: 100%;
+    height: 100%;
+    padding: 0 20px 0 6px;
+    background: transparent;
+    border: 0;
+    text-align: center;
+    color: inherit;
+    font-size: inherit;
+    text-overflow: ellipsis;
+    cursor: text;
+}
+
+.dish-combobox__input:disabled {
+    padding-right: 6px;
+    cursor: default;
+}
+
+.dish-combobox__input.register-saved-input {
+    border: 1px solid var(--color-jx-regla2);
+    border-radius: 6px;
+    background: var(--color-jx-lienzo);
+    padding: 0 22px 0 8px;
+    text-align: left;
+}
+
+.dish-combobox__chevron {
+    position: absolute;
+    right: 3px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-jx-tinta3);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    border-radius: 4px;
+}
+
+.dish-combobox__chevron:hover {
+    color: var(--color-jx-tinta);
+    background: color-mix(in srgb, var(--color-jx-tinta) 8%, transparent);
+}
+
+.dish-combobox__menu {
+    position: fixed;
+    z-index: 9999;
+    overflow-y: auto;
+    padding: 4px;
+    background: var(--color-jx-lienzo, #ffffff);
+    border: 1px solid var(--color-jx-regla2, #d4cec2);
+    border-radius: 8px;
+    box-shadow: 0 10px 26px rgb(31 28 21 / 0.18), 0 2px 6px rgb(31 28 21 / 0.08);
+}
+
+.dish-combobox__option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 8px;
+    border-radius: 5px;
+    font-size: 12px;
+    line-height: 1.3;
+    color: var(--color-jx-tinta, #2b271f);
+    cursor: pointer;
+    user-select: none;
+}
+
+.dish-combobox__option-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dish-combobox__option--empty {
+    color: var(--color-jx-tinta3, #7a7262);
+    font-style: italic;
+}
+
+.dish-combobox__option--selected {
+    font-weight: 600;
+}
+
+.dish-combobox__option--active {
+    background: color-mix(in srgb, var(--color-jx-verde-barra, #2e7d32) 16%, transparent);
+    color: var(--color-jx-verde-texto, #1f5c24);
+}
+
+.dish-combobox__option-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.dish-combobox__time {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-jx-tinta3, #7a7262);
+}
+
+.dish-combobox__option--active .dish-combobox__time {
+    color: var(--color-jx-verde-texto, #1f5c24);
+}
+
+.dish-combobox__check {
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--color-jx-verde-texto, #1f5c24);
+}
+
+.dish-combobox__empty {
+    padding: 8px 10px;
+    font-size: 11.5px;
+    color: var(--color-jx-tinta3, #7a7262);
+    text-align: center;
+}

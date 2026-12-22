@@ -15,6 +15,8 @@ import { createEmptyGrid, updateProcessGrid, getGridRows } from '../src/libs/inf
 import { createTracker, advance } from '../src/libs/tracking/cardTracker.js';
 import { applyPixelSignals } from '../src/libs/tracking/cardReconcile.js';
 import { TICKET_MODES, applyTicketMode } from '../src/libs/inference/ticketMode.js';
+import { parseWmSize, parseWmDensity, normalizeSizeInput, normalizeDensityInput } from '../src/libs/inference/tabletDisplay.js';
+import { imagePointToTablet } from '../src/libs/inference/tabletInput.js';
 import { comparar } from './comparar.mjs';
 
 
@@ -242,5 +244,32 @@ test('applyTicketMode soporta modo normal, forzar #ticket e ignorar sin mesa (Ta
     assert.deepEqual(
         tablesOnly.map(item => item.mesa),
         ['55', 'B7', '14'],
+    );
+});
+
+test('tabletDisplay parsea wm size / wm density y valida límites seguros', () => {
+    assert.deepEqual(
+        parseWmSize('Physical size: 1920x1200\nOverride size: 1280x800'),
+        { physical: '1920x1200', override: '1280x800', current: '1280x800' },
+    );
+    assert.deepEqual(
+        parseWmDensity('Physical density: 240'),
+        { physical: 240, override: null, current: 240 },
+    );
+    assert.equal(normalizeSizeInput('1920×1080'), '1920x1080');
+    assert.equal(normalizeSizeInput('100x100'), null);
+    assert.equal(normalizeDensityInput('160'), 160);
+    assert.equal(normalizeDensityInput('20'), null);
+});
+
+test('imagePointToTablet traduce clics sobre el espejo a coordenadas reales de la tablet', () => {
+    const rect = { left: 100, top: 50, width: 200, height: 120 };
+    assert.deepEqual(
+        imagePointToTablet({ clientX: 200, clientY: 110, rect, naturalWidth: 1280, naturalHeight: 800 }),
+        { pointX: 640, pointY: 400 },
+    );
+    assert.equal(
+        imagePointToTablet({ clientX: 50, clientY: 110, rect, naturalWidth: 1280, naturalHeight: 800 }),
+        null,
     );
 });

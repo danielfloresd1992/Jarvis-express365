@@ -408,6 +408,277 @@ button:focus-visible {
 /* La versión pequeña, para las barras secundarias. */
 .vt-icono--pequeno { width: 28px; height: 28px; border-radius: 7px; }
 
+/* Menú desplegable de opciones de la tablet (⋮): se abre al hacer hover o clic. */
+.vt-menu {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+}
+
+.tablet-dock__header .vt-menu {
+    margin-left: auto;
+}
+
+.vt-menu__bridge {
+    display: none;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    padding-top: 5px;
+    z-index: 40;
+}
+
+.vt-menu:hover .vt-menu__bridge,
+.vt-menu:focus-within .vt-menu__bridge,
+.vt-menu--open .vt-menu__bridge {
+    display: block;
+}
+
+.vt-menu__panel {
+    width: 214px;
+    padding: 6px;
+    border-radius: 10px;
+    border: 1px solid var(--color-jx-borde-campo);
+    background: var(--color-jx-tarjeta);
+    box-shadow: 0 10px 24px rgba(47, 42, 30, 0.16);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.vt-menu__title {
+    padding: 4px 8px 5px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--color-jx-tinta3);
+}
+
+.vt-menu__item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--color-jx-tinta);
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.vt-menu__item:hover {
+    background: var(--color-jx-arena);
+}
+
+.vt-menu__item--active {
+    background: var(--color-jx-verde-suave);
+    border-color: var(--color-jx-verde-barra);
+    color: var(--color-jx-verde-texto);
+}
+
+.vt-menu__item--active:hover {
+    background: color-mix(in srgb, var(--color-jx-verde) 14%, var(--color-jx-tarjeta));
+}
+
+.vt-menu__item-text {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.vt-menu__item-label {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.vt-menu__item-hint {
+    font-size: 10.5px;
+    line-height: 1.25;
+    color: var(--color-jx-tinta3);
+}
+
+.vt-menu__item--active .vt-menu__item-hint {
+    color: var(--color-jx-verde-texto);
+    opacity: 0.85;
+}
+
+.vt-menu__check {
+    flex: none;
+    color: var(--color-jx-verde-texto);
+}
+
+.vt-menu__divider {
+    height: 1px;
+    margin: 4px 2px;
+    background: var(--color-jx-regla2);
+}
+
+.vt-menu__section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.vt-menu__reset {
+    padding: 2px 6px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--color-jx-verde-texto);
+    font-size: 10.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.vt-menu__reset:hover:not(:disabled) {
+    background: var(--color-jx-verde-suave);
+}
+
+.vt-menu__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 2px 4px 4px;
+}
+
+.vt-menu__chip {
+    padding: 3px 7px;
+    border-radius: 6px;
+    border: 1px solid var(--color-jx-borde-campo);
+    background: var(--color-jx-lienzo);
+    color: var(--color-jx-tinta);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.vt-menu__chip:hover:not(:disabled) {
+    background: var(--color-jx-arena);
+}
+
+.vt-menu__chip--active {
+    background: var(--color-jx-verde-suave);
+    border-color: var(--color-jx-verde-barra);
+    color: var(--color-jx-verde-texto);
+}
+
+.vt-menu__chip:disabled,
+.vt-menu__reset:disabled,
+.vt-menu__apply:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.vt-menu__custom {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 4px 4px;
+}
+
+.vt-menu__input {
+    min-width: 0;
+    flex: 1;
+    height: 26px;
+    padding: 0 7px;
+    border-radius: 6px;
+    border: 1px solid var(--color-jx-borde-campo);
+    background: var(--color-jx-lienzo);
+    color: var(--color-jx-tinta);
+    font-size: 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.vt-menu__apply {
+    flex: none;
+    height: 26px;
+    padding: 0 8px;
+    border-radius: 6px;
+    border: 1px solid var(--color-jx-verde-barra);
+    background: var(--color-jx-verde-suave);
+    color: var(--color-jx-verde-texto);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.vt-menu__apply:hover:not(:disabled) {
+    background: var(--color-jx-verde);
+    color: var(--color-jx-tinta);
+}
+
+.vt-menu__error {
+    margin: 2px 4px 0;
+    font-size: 10.5px;
+    line-height: 1.3;
+    color: var(--color-jx-critico-texto);
+}
+
+/* Barra de navegación estilo Android (◁ ○ ▢) cuando el control con ratón está activo */
+.vt-android-nav {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-evenly;
+    height: 28px;
+    padding: 0 12px;
+    background: #18181b;
+    border-bottom: 1px solid var(--color-jx-regla2);
+}
+
+.vt-android-nav__btn {
+    width: 44px;
+    height: 24px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 9999px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.82);
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease, transform 0.1s ease;
+}
+
+.vt-android-nav__btn:hover {
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+}
+
+.vt-android-nav__btn:active {
+    transform: scale(0.9);
+    background: rgba(255, 255, 255, 0.22);
+}
+
+/* Destello visual donde se hizo clic en la pantalla de la tablet */
+.vt-tap-ripple {
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    margin-left: -11px;
+    margin-top: -11px;
+    border-radius: 9999px;
+    border: 2px solid var(--color-jx-verde-barra);
+    background: rgba(41, 197, 12, 0.25);
+    pointer-events: none;
+    animation: vt-tap-pop 0.32s ease-out forwards;
+}
+
+@keyframes vt-tap-pop {
+    from { transform: scale(0.5); opacity: 1; }
+    to { transform: scale(1.6); opacity: 0; }
+}
+
 
 /* El zoom: alejar, porcentaje y acercar en una sola pieza. */
 .vt-zoom {

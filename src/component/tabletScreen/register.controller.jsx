@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 
 //  LA LÓGICA — la sesión entera sale de un hook, el mismo que usa la ventana principal (hook/useTabletSession.jsx)
 import { useTabletSession } from './hook/useTabletSession.jsx';
@@ -20,7 +20,8 @@ import TabletStatus from './assets/titleBar/TabletStatus.jsx';
 import ReadingIndicator from './assets/titleBar/ReadingIndicator.jsx';
 import TitleBarActions from './assets/titleBar/TitleBarActions.jsx';
 import ModeIAButton from './assets/titleBar/ModeIAButton.jsx';
-import { TicketModeButtons } from './assets/titleBar/TicketModeButtons.jsx';
+import { TicketModeMenu } from './assets/titleBar/TicketModeMenu.jsx';
+import { ControlButton, TabletNavBar } from './assets/titleBar/ControlButton.jsx';
 import SendCaptureButton from './assets/titleBar/SendCaptureButton.jsx';
 import SimulateButton from './assets/titleBar/SimulateButton.jsx';
 import ConnectButton from './assets/titleBar/ConnectButton.jsx';
@@ -93,6 +94,12 @@ export function RegisterController({ inPanel = false, onClose, onDragBar, onRepo
     const session = useTabletSession({ onReportDelay, establishmentName, attentionLimit });
 
     const { name, tablet, ai, reading, zoom, drag, capture } = session;
+    const [controlActive, setControlActive] = useState(false);
+    const canControl = Boolean(tablet.connected && !tablet.simulated);
+
+    useEffect(() => {
+        if (!canControl) setControlActive(false);
+    }, [canControl]);
 
     //  Y lo único que es solo de esta ventana: el reparto del alto entre el espejo y los registers.
     const splitter = useSplitter();
@@ -153,9 +160,11 @@ export function RegisterController({ inPanel = false, onClose, onDragBar, onRepo
                     <TitleBarActions>
                         <ModeIAButton active={reading.modeIA} onToggle={reading.toggleModeIA} />
 
-                        <TicketModeButtons mode={reading.ticketMode} onChange={reading.setTicketMode} />
+                        <TicketModeMenu mode={reading.ticketMode} onChange={reading.setTicketMode} tablet={tablet} compact={false} />
 
                         {tablet.connected && <SendCaptureButton sending={capture.sending} sent={capture.result?.ok === true} onSend={capture.send} />}
+
+                        {canControl && <ControlButton active={controlActive} onToggle={() => setControlActive(current => !current)} />}
 
                         {SIMULACION_DISPONIBLE && !tablet.connected && <SimulateButton disabled={tablet.connecting} onSimulate={tablet.connectSimulator} />}
 
@@ -181,7 +190,14 @@ export function RegisterController({ inPanel = false, onClose, onDragBar, onRepo
                     canMove={drag.canMove}
                     onMouseDown={drag.start}
                     onLoad={drag.measure}
+                    controlActive={controlActive && canControl}
+                    streaming={tablet.streaming}
+                    onPointer={tablet.sendPointer}
+                    onTap={tablet.sendTap}
+                    onSwipe={tablet.sendSwipe}
                 />
+
+                {controlActive && canControl && <TabletNavBar onKey={tablet.sendKey} />}
 
                 <ZoomBar>
                     <ZoomControl

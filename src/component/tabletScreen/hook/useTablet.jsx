@@ -2,7 +2,10 @@ import { useState, useRef, useEffect } from 'react';
 import { Adb, AdbDaemonTransport } from '@yume-chan/adb';
 import { AdbDaemonWebUsbDeviceManager } from '@yume-chan/adb-daemon-webusb';
 import AdbWebCredentialStore from '@yume-chan/adb-credential-web';
-import { getTabletImage } from '../../../libs/inference/tabletImage.js';
+import { getTabletImage, getTabletTime } from '../../../libs/inference/tabletImage.js';
+import { readTabletDisplay, setTabletSize, setTabletDensity } from '../../../libs/inference/tabletDisplay.js';
+import { sendTabletTap, sendTabletSwipe, sendTabletKey } from '../../../libs/inference/tabletInput.js';
+import { startTabletStream, computeClockOffsetMs, formatClock } from '../../../libs/inference/tabletStream.js';
 import { SIMULACION_DISPONIBLE } from '../../../simulador/disponible.js';
 import { registroDeInferencia, TIPO } from '../../../libs/tickets/registroDeInferencia.js';
 
@@ -32,6 +35,40 @@ function createFrameStore() {
 
     // listeners = «quién la está pintando»
     const listeners = new Set();
+
+    // sendPointer / sendTap / sendSwipe / sendKey = «manipular la tablet con el ratón desde el espejo»
+    const sendPointer = async (action, pointX, pointY) => {
+        if (!streamRef.current) return false;
+        try { return await streamRef.current.injectPointer(action, pointX, pointY); }
+        catch (error) { console.log(error); return false; }
+    };
+
+    const sendTap = async (pointX, pointY) => {
+        if (streamRef.current) {
+            try {
+                await streamRef.current.injectPointer('down', pointX, pointY);
+                await streamRef.current.injectPointer('up', pointX, pointY);
+                return true;
+            }
+            catch (error) { console.log(error); }
+        }
+        try { return await sendTabletTap(adbRef.current, pointX, pointY); }
+        catch (error) { console.log(error); return false; }
+    };
+
+    const sendSwipe = async (startX, startY, endX, endY, durationMs) => {
+        try { return await sendTabletSwipe(adbRef.current, startX, startY, endX, endY, durationMs); }
+        catch (error) { console.log(error); return false; }
+    };
+
+    const sendKey = async (keyCode) => {
+        if (streamRef.current) {
+            try { return await streamRef.current.injectKey(keyCode); }
+            catch (error) { console.log(error); }
+        }
+        try { return await sendTabletKey(adbRef.current, keyCode); }
+        catch (error) { console.log(error); return false; }
+    };
 
     return {
         read: () => url,
@@ -77,6 +114,22 @@ function useTablet({ refreshMs = 500 } = {}) {
     // adbRef = «la tablet conectada», la de verdad o la simulada. null = no hay ninguna.
     const adbRef = useRef(null);
 
+    // streamRef = «sesión activa de scrcpy en tiempo real» (null en modo screencap o simulador)
+    // streamMode: 'idle' | 'starting' | 'active' | 'fallback'
+    // Mientras está en 'starting' NO se lanza screencap en paralelo, evitando que una captura en vuelo
+    // pise el <canvas> vivo de scrcpy y deje la imagen congelada.
+    const streamRef = useRef(null);
+    const [streamMode, setStreamMode] = useState('idle');
+    const streaming = streamMode === 'active';
+
+    // clockOffsetRef = «desfase (tablet − PC) en ms» para sellar capturas del canvas con la hora de la tablet
+    const clockOffsetRef = useRef(0);
+
+    //  PANTALLA DE LA TABLET (resolución y DPI por ADB)
+    const [display, setDisplay] = useState(null);
+    const [displayBusy, setDisplayBusy] = useState(false);
+    const [displayError, setDisplayError] = useState('');
+
 
     //  EL ESPEJO
 
@@ -104,14 +157,14 @@ function useTablet({ refreshMs = 500 } = {}) {
     const lastUrlRef = useRef(null);
 
 
-    // showFrame = «enseñar una captura en el espejo» (null la retira)
-    const showFrame = (url) => {
-        framesRef.current.show(url);
+    // showFrame = «enseñar una captura o el canvas en vivo en el espejo» (null la retira)
+    const showFrame = (frame) => {
+        framesRef.current.show(frame);
 
-        if (hasCaptureRef.current === (url !== null)) return;
+        if (hasCaptureRef.current === (frame !== null)) return;
 
-        hasCaptureRef.current = url !== null;
-        setHasCapture(url !== null);
+        hasCaptureRef.current = frame !== null;
+        setHasCapture(frame !== null);
     };
 
 
@@ -144,9 +197,47 @@ function useTablet({ refreshMs = 500 } = {}) {
             });
 
             adbRef.current = new Adb(transport);
+            const activeAdb = adbRef.current;
 
+            setStreamMode('starting');
             setConnected(true);
             setStatusText('Conectado');
+            setDisplayError('');
+
+            // Calibrar el desfase de reloj de la tablet y leer resolución actual en paralelo
+            getTabletTime(activeAdb)
+                .then((clockText) => { clockOffsetRef.current = computeClockOffsetMs(clockText); })
+                .catch(() => { clockOffsetRef.current = 0; });
+
+            readTabletDisplay(activeAdb)
+                .then(info => setDisplay(info))
+                .catch(() => setDisplay(null));
+
+            // Arrancar vídeo H.264 en tiempo real (scrcpy); si falla o termina, cae a screencap automáticamente
+            startTabletStream(activeAdb, {
+                onExit: () => {
+                    if (adbRef.current !== activeAdb) return;
+                    streamRef.current = null;
+                    setStreamMode('fallback');
+                },
+            })
+                .then((stream) => {
+                    if (adbRef.current !== activeAdb) {
+                        stream.stop();
+                        return;
+                    }
+                    streamRef.current = stream;
+                    setStreamMode('active');
+                    showFrame({ kind: 'stream', canvas: stream.canvas });
+                    registroDeInferencia.apuntar(TIPO.TABLET, 'Espejo en tiempo real activado (scrcpy H.264)');
+                })
+                .catch((streamError) => {
+                    if (adbRef.current !== activeAdb) return;
+                    streamRef.current = null;
+                    setStreamMode('fallback');
+                    console.log('[SCRCPY] respaldo a screencap:', streamError?.message);
+                    registroDeInferencia.apuntar(TIPO.TABLET, `Modo captura clásica (screencap): ${streamError?.message || 'sin scrcpy'}`);
+                });
 
             registroDeInferencia.apuntar(TIPO.TABLET, 'Tablet conectada por USB', { serie: device.serial });
         }
@@ -181,6 +272,7 @@ function useTablet({ refreshMs = 500 } = {}) {
 
             adbRef.current = await conectarConSimulador({ alAvisar: setStatusText });
 
+            setStreamMode('fallback');
             setConnected(true);
             setStatusText(`SIMULACIÓN · ${adbRef.current.nombre}`);
 
@@ -207,12 +299,23 @@ function useTablet({ refreshMs = 500 } = {}) {
         try {
             if (mirrorTimerRef.current) clearTimeout(mirrorTimerRef.current);
 
+            if (streamRef.current) {
+                const currentStream = streamRef.current;
+                streamRef.current = null;
+                setStreamMode('idle');
+                await currentStream.stop();
+            }
+
             if (adbRef.current) await adbRef.current.close();
         }
         catch (error) { console.log(error); }
         finally {
             adbRef.current = null;
+            streamRef.current = null;
+            setStreamMode('idle');
             setConnected(false);
+            setDisplay(null);
+            setDisplayError('');
             showFrame(null);
             setStatusText('Sin conectar');
 
@@ -237,9 +340,8 @@ function useTablet({ refreshMs = 500 } = {}) {
             // capture = «la captura»: { png, blob, time }
             const capture = await getTabletImage(adb);
 
-            //  Desconectaron mientras llegaba: es una captura de la sesión anterior (a veces a medias)
-            //  y no se guarda. Guardada, el bucle la leía al volver a conectar.
-            if (adbRef.current !== adb) return;
+            //  Desconectaron o ya arrancó scrcpy mientras llegaba: no pisar nunca el canvas vivo
+            if (adbRef.current !== adb || streamRef.current) return;
 
             captureRef.current = capture;
             captureAtRef.current = Date.now();
@@ -250,7 +352,7 @@ function useTablet({ refreshMs = 500 } = {}) {
             if (lastUrlRef.current) URL.revokeObjectURL(lastUrlRef.current);   // libera la imagen anterior
             lastUrlRef.current = url;
 
-            showFrame(url);
+            showFrame({ kind: 'image', url });
         }
         catch (error) {
             console.log(error);
@@ -258,20 +360,43 @@ function useTablet({ refreshMs = 500 } = {}) {
     };
 
 
-    //  EL CICLO DEL ESPEJO, mientras esté conectada. Se reprograma solo en vez de usar setInterval:
-    //  así se espera SIEMPRE a que termine una captura antes de pedir la siguiente, y nunca hay dos
-    //  'screencap' a la vez contra el mismo ADB (lo atascan). Se descuenta lo que tardó la captura,
-    //  para que entre imagen e imagen pase el intervalo real.
+    //  EL CICLO DEL ESPEJO, mientras esté conectada.
+    //  · Con scrcpy activo (streaming === true): el vídeo corre a 30 FPS en el canvas y aquí solo se toma
+    //    un snapshot ligero del canvas cada `refreshMs` para alimentar a la IA y a useCardTracking.
+    //  · Sin scrcpy (simulador o respaldo): pide `screencap -p` cada `refreshMs`.
     useEffect(() => {
-        if (!connected) return;
+        if (!connected || streamMode === 'starting' || streamMode === 'idle') return;
 
         // alive = «este ciclo sigue en marcha»
         let alive = true;
+        let lastClockSyncAt = Date.now();
 
         const cycle = async () => {
             const startedAt = Date.now();
 
-            await captureScreen();
+            if (streamMode === 'active' && streamRef.current) {
+                try {
+                    const shot = await streamRef.current.snapshot();
+                    if (alive && shot) {
+                        const now = Date.now();
+                        if (now - lastClockSyncAt > 30000 && adbRef.current) {
+                            lastClockSyncAt = now;
+                            getTabletTime(adbRef.current)
+                                .then((clockText) => { clockOffsetRef.current = computeClockOffsetMs(clockText); })
+                                .catch(() => {});
+                        }
+                        const tabletNow = new Date(now + clockOffsetRef.current);
+                        captureRef.current = { png: shot.png, blob: shot.blob, time: formatClock(tabletNow) };
+                        captureAtRef.current = now;
+                    }
+                }
+                catch (error) {
+                    console.log(error);
+                }
+            }
+            else if (streamMode === 'fallback') {
+                await captureScreen();
+            }
 
             //  Puede haberse desconectado mientras se esperaba la captura.
             if (!alive) return;
@@ -286,7 +411,7 @@ function useTablet({ refreshMs = 500 } = {}) {
             alive = false;
             clearTimeout(mirrorTimerRef.current);
         };
-    }, [connected, refreshMs]);
+    }, [connected, streamMode, refreshMs]);
 
 
     //  LIMPIEZA AL CERRAR LA VENTANA
@@ -294,6 +419,7 @@ function useTablet({ refreshMs = 500 } = {}) {
         return () => {
             if (mirrorTimerRef.current) clearTimeout(mirrorTimerRef.current);
             if (lastUrlRef.current) URL.revokeObjectURL(lastUrlRef.current);
+            if (streamRef.current) streamRef.current.stop();
             if (adbRef.current) adbRef.current.close();
         };
     }, []);
@@ -321,6 +447,82 @@ function useTablet({ refreshMs = 500 } = {}) {
 
 
 
+    // applyDisplaySize = «cambiar o restaurar la resolución lógica de la tablet por ADB»
+    const applyDisplaySize = async (size) => {
+        const adb = adbRef.current;
+        if (!adb || adb.simulado || displayBusy) return false;
+        setDisplayBusy(true);
+        setDisplayError('');
+        try {
+            const updated = await setTabletSize(adb, size);
+            setDisplay(updated);
+            registroDeInferencia.apuntar(TIPO.TABLET, size === 'reset' ? 'Resolución de tablet restaurada' : `Resolución de tablet cambiada a ${updated.size.current}`);
+            return true;
+        }
+        catch (error) {
+            setDisplayError(error?.message || 'No se pudo cambiar la resolución');
+            return false;
+        }
+        finally {
+            setDisplayBusy(false);
+        }
+    };
+
+    // applyDisplayDensity = «cambiar o restaurar el DPI de la tablet por ADB»
+    const applyDisplayDensity = async (density) => {
+        const adb = adbRef.current;
+        if (!adb || adb.simulado || displayBusy) return false;
+        setDisplayBusy(true);
+        setDisplayError('');
+        try {
+            const updated = await setTabletDensity(adb, density);
+            setDisplay(updated);
+            registroDeInferencia.apuntar(TIPO.TABLET, density === 'reset' ? 'Densidad (DPI) de tablet restaurada' : `Densidad de tablet cambiada a ${updated.density.current} DPI`);
+            return true;
+        }
+        catch (error) {
+            setDisplayError(error?.message || 'No se pudo cambiar la densidad');
+            return false;
+        }
+        finally {
+            setDisplayBusy(false);
+        }
+    };
+
+    // sendPointer / sendTap / sendSwipe / sendKey = «manipular la tablet con el ratón desde el espejo»
+    const sendPointer = async (action, pointX, pointY) => {
+        if (!streamRef.current) return false;
+        try { return await streamRef.current.injectPointer(action, pointX, pointY); }
+        catch (error) { console.log(error); return false; }
+    };
+
+    const sendTap = async (pointX, pointY) => {
+        if (streamRef.current) {
+            try {
+                await streamRef.current.injectPointer('down', pointX, pointY);
+                await streamRef.current.injectPointer('up', pointX, pointY);
+                return true;
+            }
+            catch (error) { console.log(error); }
+        }
+        try { return await sendTabletTap(adbRef.current, pointX, pointY); }
+        catch (error) { console.log(error); return false; }
+    };
+
+    const sendSwipe = async (startX, startY, endX, endY, durationMs) => {
+        try { return await sendTabletSwipe(adbRef.current, startX, startY, endX, endY, durationMs); }
+        catch (error) { console.log(error); return false; }
+    };
+
+    const sendKey = async (keyCode) => {
+        if (streamRef.current) {
+            try { return await streamRef.current.injectKey(keyCode); }
+            catch (error) { console.log(error); }
+        }
+        try { return await sendTabletKey(adbRef.current, keyCode); }
+        catch (error) { console.log(error); return false; }
+    };
+
     return {
         connected,
         connecting,
@@ -338,6 +540,18 @@ function useTablet({ refreshMs = 500 } = {}) {
 
         captureRef,
         captureAtRef,
+
+        display,
+        displayBusy,
+        displayError,
+        applyDisplaySize,
+        applyDisplayDensity,
+
+        streaming,
+        sendPointer,
+        sendTap,
+        sendSwipe,
+        sendKey,
 
         connectUsb,
         connectSimulator,

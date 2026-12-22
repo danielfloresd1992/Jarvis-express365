@@ -1,66 +1,205 @@
-import { forwardRef, useSyncExternalStore } from 'react';
+import { forwardRef, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { imagePointToTablet } from '../../../../libs/inference/tabletInput.js';
 
 
 /*  EL ESPEJO DE LA TABLET
  *
- *  La captura de la pantalla de la tablet, o el texto de que no hay ninguna. Va debajo de la barra
- *  de título y encima de la barra de zoom.
+ *  Pinta o bien el <canvas> en tiempo real de scrcpy (30 FPS, frame.kind === 'stream')
+ *  o bien la captura PNG de respaldo/simulador (frame.kind === 'image').
  *
- *  LA IMAGEN NO LLEGA POR PROPS. Cambia dos veces por segundo, y si pasara por el controlador se
- *  repintaría la ventana entera en cada fotograma. Se lee de 'frames', el almacén que mantiene
- *  useTablet: este componente es el único que lo escucha y el único que se repinta.
- *
- *  Lleva 'forwardRef' porque quien lo usa necesita el div de fuera, no el de dentro: de ese div
- *  salen las medidas para saber si la imagen se sale de la vista, y es el que se desplaza al
- *  arrastrarla.
- *
- *  'flex-1 min-h-0' y no 'fixed inset-0': esto es una pieza DENTRO de la ventana partida y tiene que
- *  repartirse el alto con la barra de título y la de zoom. 'min-h-0' es lo que le permite encogerse:
- *  sin él, un hijo de flex no baja de su alto natural y la imagen empujaría fuera a todo lo demás.
- *
- *  'overflow-auto' es lo que permite moverse por la imagen cuando el zoom la hace más grande que la
- *  ventana. Sin eso, al ampliar solo se vería el centro y el resto quedaría cortado sin poder alcanzarlo.
+ *  Cuando `controlActive` está encendido, los clics y arrastres sobre la pantalla se traducen a
+ *  coordenadas reales de la tablet: en modo scrcpy viajan en tiempo real (down/move/up); en
+ *  respaldo, como tap/swipe por ADB.
  */
 
+const SWIPE_THRESHOLD_PX = 12;
 
-/*  @param {object}   frames       el almacén de la imagen: { subscribe, read } (de useTablet)
- *  @param {number}   zoom         el ancho de la imagen, en porcentaje
- *  @param {boolean}  dragging     se está arrastrando la imagen ahora mismo
- *  @param {boolean}  canMove      la imagen se sale de la vista, así que se puede mover
- *  @param {function} onMouseDown  empezar a arrastrar
- *  @param {function} onLoad       la imagen terminó de cargar: hay que volver a medir
- */
-export default forwardRef(function TabletMirror({ frames, zoom, dragging, canMove, onMouseDown, onLoad }, ref) {
 
-    // img = «la captura que hay que pintar», como URL de objeto. null: no hay tablet
-    const img = useSyncExternalStore(frames.subscribe, frames.read);
+export default forwardRef(function TabletMirror({
+    frames,
+    zoom,
+    dragging,
+    canMove,
+    onMouseDown,
+    onLoad,
+    controlActive = false,
+    streaming = false,
+    onPointer = null,
+    onTap = null,
+    onSwipe = null,
+}, ref) {
 
-    // cursor = «el cursor que toca»: la mano cerrada al arrastrar, abierta si se puede.
+    // frame = null | { kind: 'stream', canvas } | { kind: 'image', url }
+    const frame = useSyncExternalStore(frames.subscribe, frames.read);
+    const canvasHostRef = useRef(null);
+    const gestureRef = useRef(null);
+    const [ripple, setRipple] = useState(null);
+
+    const isStream = frame?.kind === 'stream' && frame.canvas;
+    const imageUrl = frame?.kind === 'image' ? frame.url : (typeof frame === 'string' ? frame : null);
+
+    const onLoadRef = useRef(onLoad);
+    onLoadRef.current = onLoad;
+
+    const streamCanvas = isStream ? frame.canvas : null;
+
+    // Montar el <canvas> vivo del decodificador WebCodecs UNA sola vez (sin desmontarlo al cambiar zoom o render)
+    useEffect(() => {
+        const host = canvasHostRef.current;
+        if (!host) return;
+        host.innerHTML = '';
+        if (!streamCanvas) return;
+
+        streamCanvas.style.height = 'auto';
+        streamCanvas.style.flex = 'none';
+        streamCanvas.style.maxWidth = 'none';
+        streamCanvas.style.margin = 'auto';
+        streamCanvas.style.display = 'block';
+        streamCanvas.draggable = false;
+        host.appendChild(streamCanvas);
+        onLoadRef.current?.();
+    }, [streamCanvas]);
+
+    // Actualizar solo el ancho del <canvas> cuando cambie el zoom
+    useEffect(() => {
+        if (!streamCanvas) return;
+        streamCanvas.style.width = `${zoom}%`;
+        onLoadRef.current?.();
+    }, [streamCanvas, zoom]);
+
+    const readPoint = (event, mediaElement) => {
+        const naturalWidth = mediaElement.naturalWidth || mediaElement.width || 0;
+        const naturalHeight = mediaElement.naturalHeight || mediaElement.height || 0;
+        return imagePointToTablet({
+            clientX: event.clientX,
+            clientY: event.clientY,
+            rect: mediaElement.getBoundingClientRect(),
+            naturalWidth,
+            naturalHeight,
+        });
+    };
+
+    const flashRipple = (clientX, clientY, mediaElement) => {
+        const container = mediaElement.closest('.vt-mirror-scroll');
+        if (!container) return;
+        const box = container.getBoundingClientRect();
+        const dotId = Date.now();
+        setRipple({
+            id: dotId,
+            left: clientX - box.left + container.scrollLeft,
+            top: clientY - box.top + container.scrollTop,
+        });
+        setTimeout(() => {
+            setRipple(current => (current?.id === dotId ? null : current));
+        }, 280);
+    };
+
+    const resolveMediaElement = (target) => {
+        if (target?.tagName === 'IMG' || target?.tagName === 'CANVAS') return target;
+        return target?.querySelector?.('canvas, img') ?? null;
+    };
+
+    const handlePointerDown = (event) => {
+        if (!controlActive || event.button !== 0) return;
+        const media = resolveMediaElement(event.currentTarget);
+        if (!media) return;
+        const start = readPoint(event, media);
+        if (!start) return;
+        event.stopPropagation();
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        gestureRef.current = { start, startedAt: Date.now(), live: Boolean(streaming && onPointer) };
+        if (gestureRef.current.live) {
+            flashRipple(event.clientX, event.clientY, media);
+            onPointer('down', start.pointX, start.pointY);
+        }
+    };
+
+    const handlePointerMove = (event) => {
+        if (!controlActive || !gestureRef.current?.live) return;
+        const media = resolveMediaElement(event.currentTarget);
+        if (!media) return;
+        const point = readPoint(event, media);
+        if (!point) return;
+        event.stopPropagation();
+        onPointer('move', point.pointX, point.pointY);
+    };
+
+    const handlePointerUp = (event) => {
+        if (!controlActive || !gestureRef.current) return;
+        const { start, startedAt, live } = gestureRef.current;
+        gestureRef.current = null;
+        const media = resolveMediaElement(event.currentTarget);
+        const end = (media && readPoint(event, media)) ?? start;
+
+        event.stopPropagation();
+
+        if (live) {
+            onPointer?.('up', end.pointX, end.pointY);
+            return;
+        }
+
+        if (media) flashRipple(event.clientX, event.clientY, media);
+        const distance = Math.hypot(end.pointX - start.pointX, end.pointY - start.pointY);
+        if (distance < SWIPE_THRESHOLD_PX) {
+            onTap?.(end.pointX, end.pointY);
+        }
+        else {
+            onSwipe?.(start.pointX, start.pointY, end.pointX, end.pointY, Date.now() - startedAt);
+        }
+    };
+
+    const handlePointerCancel = () => {
+        if (gestureRef.current?.live) {
+            const { start } = gestureRef.current;
+            onPointer?.('up', start.pointX, start.pointY);
+        }
+        gestureRef.current = null;
+    };
+
+    // cursor = «el cursor que toca»: puntero en modo control, mano al arrastrar el zoom.
     let cursor = '';
-    if (dragging) cursor = 'cursor-grabbing select-none';
+    if (controlActive) cursor = 'cursor-pointer select-none ring-2 ring-inset ring-jx-verde-barra';
+    else if (dragging) cursor = 'cursor-grabbing select-none';
     else if (canMove) cursor = 'cursor-grab';
-
 
     return (
         <div
             ref={ref}
-            onMouseDown={onMouseDown}
-            className={`w-full flex-1 min-h-0 overflow-auto flex items-center justify-center border-b border-jx-regla2 bg-jx-hundido ${cursor}`}
+            onMouseDown={controlActive ? undefined : onMouseDown}
+            className={`vt-mirror-scroll relative w-full flex-1 min-h-0 overflow-auto flex items-center justify-center border-b border-jx-regla2 bg-jx-hundido ${cursor}`}
         >
+            {isStream ? (
+                <div
+                    ref={canvasHostRef}
+                    className='w-full h-full flex items-center justify-center'
+                    onPointerDown={handlePointerDown}
+                    onPointerMove={handlePointerMove}
+                    onPointerUp={handlePointerUp}
+                    onPointerCancel={handlePointerCancel}
+                />
+            ) : imageUrl ? (
+                <img
+                    style={{ width: `${zoom}%`, height: 'auto', flex: 'none', maxWidth: 'none', margin: 'auto' }}
+                    src={imageUrl}
+                    alt='pantalla tablet'
+                    draggable={false}
+                    onLoad={onLoad}
+                    onPointerDown={handlePointerDown}
+                    onPointerMove={handlePointerMove}
+                    onPointerUp={handlePointerUp}
+                    onPointerCancel={handlePointerCancel}
+                />
+            ) : (
+                <p className='text-[12px] text-jx-tinta3 px-4 text-center'>Conecta la tablet para ver su pantalla</p>
+            )}
 
-            {
-                img ?
-                    <img
-                        style={{ width: `${zoom}%`, height: 'auto', flex: 'none', maxWidth: 'none', margin: 'auto' }}
-                        src={img}
-                        alt='pantalla tablet'
-                        draggable={false}
-                        onLoad={onLoad}
-                    />
-                    :
-                    <p className='text-[12px] text-jx-tinta3 px-4 text-center'>Conecta la tablet para ver su pantalla</p>
-            }
-
+            {ripple && (
+                <span
+                    aria-hidden='true'
+                    className='vt-tap-ripple'
+                    style={{ left: `${ripple.left}px`, top: `${ripple.top}px` }}
+                />
+            )}
         </div>
     );
 });

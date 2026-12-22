@@ -59,7 +59,7 @@ function secondsOf(time) {
  *  @param {function} shiftOf            el turno de una rotación por su Ocupa: ({ hourOccupies, day }) => 'day' | 'night' | null
  *  @param {Array}    dishOptions        las opciones del tipo de plato de los procesos (dishTypes.js)
  */
-export default function RegisterSaved({ saved, establishmentName, attentionLimit, cleaningLimit, onRetry, onEdit, onAddTouch, onDeleteTouch, onDelete, onAddProcess, isOwn, verifications = null, editNotice, managers, onAddRotation, defaultShift, shiftOf, dishOptions }) {
+export default function RegisterSaved({ saved, establishmentName, attentionLimit, cleaningLimit, onRetry, onEdit, onAddTouch, onDeleteTouch, onDelete, onAddProcess, isOwn, verifications = null, editNotice, managers, onAddRotation, defaultShift, shiftOf, dishOptions, dishTypes = null }) {
 
     const { status, day, documents, message } = saved;
 
@@ -185,6 +185,7 @@ export default function RegisterSaved({ saved, establishmentName, attentionLimit
                                     verification={verifications?.get(rotation._id) ?? null}
                                     managers={managers}
                                     dishOptions={dishOptions}
+                                    dishTypes={dishTypes}
                                 />
                             ))}
                         </div>

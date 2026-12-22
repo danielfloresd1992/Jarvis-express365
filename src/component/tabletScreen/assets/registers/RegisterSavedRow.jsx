@@ -107,7 +107,7 @@ const abandonedText = (abandoned) => {
  *                                    va en la columna «Verificación», y si ya la marcó, su mesa, su Ocupa y los toques
  *                                    marcados quedan fijos
  */
-export default function RegisterSavedRow({ rotation, attentionLimit, cleaningLimit, onEdit, onAddTouch, onDeleteTouch, onDelete, onAddProcess, managers, dishOptions, verification = null }) {
+export default function RegisterSavedRow({ rotation, attentionLimit, cleaningLimit, onEdit, onAddTouch, onDeleteTouch, onDelete, onAddProcess, managers, dishOptions, dishTypes = null, verification = null }) {
 
     // open = «qué lista está desplegada»: 'procesos', 'toques', 'cambios' o ninguna ('')
     const [open, setOpen] = useState('');
@@ -340,6 +340,7 @@ export default function RegisterSavedRow({ rotation, attentionLimit, cleaningLim
                                     processes={rotation.process ?? []}
                                     onEdit={editSaved}
                                     dishOptions={dishOptions}
+                                    limitOf={dishName => dishTypes?.limitOf(dishName, rotation.shift) ?? ''}
                                     onAdd={canAddProcess ? (fields) => onAddProcess(rotation._id, fields) : undefined}
                                 />
                             )
