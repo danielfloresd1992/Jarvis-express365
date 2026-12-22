@@ -16,19 +16,45 @@ export const getSchedule = (id) => {
 };
 
 
-// getEstablishmentByIdFull = «el local entero»: con sus tiempos de servicio, sus platos, sus gerentes y, en 'schedule',
-// TODO su horario (getSchedule; pedido del usuario, 2026-12-05). El horario no viene en el local —la API lo guarda
-// aparte, por su _id—, así que se pide a la vez. Si no se puede traer, el local llega igual, con 'schedule' en null:
-// el horario no es motivo para quedarse sin gerentes ni platos.
-// Devuelve la respuesta de axios del local, con el horario dentro de response.data.
+// getDocumentConfig = «la configuración del reporte del local» (GET /document/config/:id):
+// trae propiedades como `groupProcessesByCategory`. Devuelve null si el local aún no tiene configuración (404).
+export const getDocumentConfig = (id) => {
+    return axiosInstance.get(`${IP}/document/config/${id}`)
+        .then(response => (response.data && typeof response.data === 'object' ? response.data : null))
+        .catch(error => {
+            if (error?.response?.status === 404) return null;
+            console.log('No se pudo traer la configuración de reporte del local', error);
+            return null;
+        });
+};
+
+
+// getEstablishmentByIdFull = «el local entero»: con sus tiempos de servicio, sus platos, sus gerentes, su
+// configuración de reporte (`config_report`) y, en 'schedule', TODO su horario (getSchedule; pedido del usuario,
+// 2026-12-05). El horario no viene en el local —la API lo guarda aparte, por su _id—, así que se pide a la vez.
+// Si `config_report` no viniera poblado, se toma el respaldo de getDocumentConfig(id).
 export const getEstablishmentByIdFull = (id) => {
     const schedule = getSchedule(id).catch(error => {
         console.log('No se pudo traer el horario del local', error);
         return null;
     });
+    const documentConfigFallback = getDocumentConfig(id);
 
-    return axiosInstance.get(`${IP}/local/id=${id}?populate=timeServices shedules dishes managers`)
-        .then(async response => ({ ...response, data: response.data ? { ...response.data, schedule: await schedule } : response.data }));
+    return axiosInstance.get(`${IP}/local/id=${id}?populate=timeServices shedules dishes managers config_report`)
+        .then(async response => {
+            if (!response.data) return response;
+            const populatedConfig = response.data.config_report && typeof response.data.config_report === 'object'
+                ? response.data.config_report
+                : await documentConfigFallback;
+            return {
+                ...response,
+                data: {
+                    ...response.data,
+                    schedule: await schedule,
+                    config_report: populatedConfig ?? null,
+                },
+            };
+        });
 };
 
 

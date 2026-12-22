@@ -1,5 +1,5 @@
 import { isMobile } from 'react-device-detect';
-import { useEffect, memo } from 'react';
+import { useState, useEffect, memo } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { setUser } from '../../store/slices/user.js';
 import axios from 'axios';
@@ -44,7 +44,15 @@ function NavBar({ clearLocal, boxModal }) {
     const establishment = useSelector(state => state.establishment);
     const hasProcessRegister = useSelector(state => state.locals?.find(local => local._id === establishment?._id)?.processRegister === true);
     const { maximized, toggle: toggleMaximized } = useTableMaximized();
+    const [windowMaximized, setWindowMaximized] = useState(false);
     const dispatch = useDispatch();
+
+    // Escucha si la ventana de Electron está maximizada para ocultar el texto del título junto al logo
+    useEffect(() => {
+        if (!IS_ELECTRON) return undefined;
+        const stop = window.electronAPI?.onMaximizeChange?.(setWindowMaximized);
+        return () => stop?.();
+    }, []);
 
 
     //  En el escritorio esta barra hace de barra de título: mientras está montada, la suelta se aparta
@@ -147,8 +155,8 @@ function NavBar({ clearLocal, boxModal }) {
             <div className='nav-bar__left'>
                 <div className='nav-bar__brand'>
                     <span className='nav-bar__app-name'>JarvisExpress</span>
-                    {/*  Nombre del establecimiento activo en el sitio del título de la ventana  */}
-                    {(establishment?.name || IS_ELECTRON) && (
+                    {/*  Nombre del establecimiento activo en el sitio del título de la ventana (oculto cuando la ventana está maximizada)  */}
+                    {!windowMaximized && (establishment?.name || IS_ELECTRON) && (
                         <span className='nav-bar__window-title' title={establishment?.name || 'Reportes de alertas'}>
                             {establishment?.name || 'Reportes de alertas'}
                         </span>

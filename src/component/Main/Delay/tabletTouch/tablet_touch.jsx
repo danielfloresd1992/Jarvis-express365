@@ -24,6 +24,7 @@ import SwitchRow from '@/component/inputs/SwitchRow.jsx';
 
 import { checkTime } from '../tablet/model.js';
 import { announceReportedDelay, noveltieIdOf } from '../../../../libs/tickets/reportedDelay.js';
+import { displayDishLabel } from '../../../../libs/tickets/dishGrouping.js';
 
 
 
@@ -46,10 +47,13 @@ export default function TabletTouch({ awaitWindow, boxModal, reset, title, datos
     const keySubmit = useRef(true);
 
     const seletedEstableshment = useSelector(state => state.establishment);
+    const documentConfig = useSelector(state => state.documentConfig);
     const user = useSelector(state => state.user);
-    //  'dish' es el NOMBRE del plato. Desde Mesas llega el plato de la carta o, si el local no tiene carta, el tipo
-    //  que tenía el proceso ('PF', 'POSTRE'…)
-    const [dish, setDish] = useState(datosIniciales?.dish?.nameDishe ?? datosIniciales?.dishName ?? '');
+    //  'dish' es el NOMBRE del plato (o su categoría si groupProcessesByCategory está activo y newProcess === true).
+    const initialDishName = datosIniciales?.dish
+        ? displayDishLabel(datosIniciales.dish, documentConfig)
+        : (datosIniciales?.dishName ?? '');
+    const [dish, setDish] = useState(initialDishName);
     let [table, setNumberTable] = useState(datosIniciales?.tableNumber ?? '');
     let [tiket, setTiket] = useState(datosIniciales?.ticketNumber ?? '');
     const alert = useAlert();

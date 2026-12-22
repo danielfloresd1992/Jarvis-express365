@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import sessionAxios from '../../../../libs/fetch_data/sessionAxios.js';
 import { isMobile } from 'react-device-detect';
 import { useSelector } from 'react-redux';
@@ -26,6 +26,7 @@ import LimitBar from '@/component/inputs/LimitBar.jsx';
 import AddonField from '@/component/inputs/AddonField.jsx';
 import SwitchRow from '@/component/inputs/SwitchRow.jsx';
 import { exceedsLimit } from '@/libs/date_time/timeLimit.js';
+import { groupDishesForForm } from '@/libs/tickets/dishGrouping.js';
 
 
 
@@ -35,6 +36,7 @@ function DelayDish({ awaitWindow, boxModal, reset, title }) {
     const sessionUser = useSelector(state => state.user);
     const locals = useSelector(state => state.locals);
     const seletedEstableshment = useSelector(state => state.establishment);
+    const documentConfig = useSelector(state => state.documentConfig);
 
     const alert = useAlert();
     const saveNoveltie = useSaveNoveltie();
@@ -312,12 +314,13 @@ function DelayDish({ awaitWindow, boxModal, reset, title }) {
                     <AddonField id='entrega-mesa' label='Mesa' value={table} onChange={value => setNumberTable(table = value)} required />
                     <div className='ff-addon ff-addon--select'>
                         <label className='ff-addon__label' htmlFor='entrega-tipo-plato'>Plato</label>
-                        <select id='entrega-tipo-plato' className='ff-addon__control' onChange={e => {
+                        <select id='entrega-tipo-plato' className='ff-addon__control' onChange={event => {
                             if (containsPlateArrayState) {
-                                const dishSeleted = localData.dishes.filter(item => e.target.value === item._id);
+                                const groupedOptions = groupDishesForForm(localData?.dishes, documentConfig);
+                                const dishSeleted = groupedOptions.filter(item => event.target.value === item._id);
                                 setDishState(dishSeleted[0]);
                             }
-                            else setDish(dishLegaceState = e.target.value)
+                            else setDish(dishLegaceState = event.target.value)
                         }
                         }
                             required
@@ -326,8 +329,8 @@ function DelayDish({ awaitWindow, boxModal, reset, title }) {
                             {
                                 containsPlateArrayState ?
                                     (
-                                        localData.dishes.map(dishItem => (
-                                            <option style={optionStyles} value={dishItem._id}>{dishItem.nameDishe}</option>
+                                        groupDishesForForm(localData?.dishes, documentConfig).map(dishItem => (
+                                            <option key={dishItem._id ?? dishItem.nameDishe} style={optionStyles} value={dishItem._id}>{dishItem.nameDishe}</option>
                                         ))
                                     )
 

@@ -15,6 +15,7 @@ import URL from '../../../../libs/fetch_data/api_conexion.js';
 
 import { TableInput, TikekInput } from '../../../keysInputs/tableNumber.jsx';
 import DishInputSelet from '../../../keysInputs/dishInput.jsx'
+import { displayDishLabel } from '../../../../libs/tickets/dishGrouping.js';
 import ErrorWithoutMenu from '../../../print_error/error_without_menu.jsx'
 import TimeTrack, { TrackNote, isClock } from '../../../inputs/TimeTrack.jsx';
 import LimitBar from '../../../inputs/LimitBar.jsx';
@@ -38,6 +39,7 @@ function TabletDelay({ awaitWindow, boxModal, reset, title: noveltyConfig, datos
 
 
     const seletedEstableshment = useSelector(state => state.establishment);
+    const documentConfig = useSelector(state => state.documentConfig);
     const sessionUser = useSelector(state => state.user);
     const htmlAdapterRef = useRef(null);
     const config = {
@@ -67,6 +69,10 @@ function TabletDelay({ awaitWindow, boxModal, reset, title: noveltyConfig, datos
     const [correspondingTimesState, setCorrespondingTimesState] = useState(false); //PARA SABER SI ESTUVO DENTRO DE LOS TIEMPOS CORRESPONDIENTES
     let [description, setDescription] = useState('');
 
+
+    // Nombre efectivo del plato para alerta/menú: categoría si groupProcessesByCategory está activo y dish.newProcess === true
+    const dishLabel = displayDishLabel(dish, documentConfig);
+    const dishForText = dish ? { ...dish, nameDishe: dishLabel } : dish;
 
     //LISTO DESDE TABLET
     const delayPreparationTable = returnTimeExceding(time2, time1);
@@ -125,7 +131,7 @@ function TabletDelay({ awaitWindow, boxModal, reset, title: noveltyConfig, datos
             const data = useDataUser(user.current, local, sessionUser, localStorage.getItem('local_appExpress'));
             const text = assemble_text({
                 localName: local?.name,
-                dish: dish,
+                dish: dishForText,
                 ticket: tiket,
                 table: table,
                 takeOrder: time1,
@@ -151,14 +157,14 @@ function TabletDelay({ awaitWindow, boxModal, reset, title: noveltyConfig, datos
             dataForRequest.imageToShare = dataForRequest.imageUrl[0].url;
 
 
-            dataForRequest.title = `Demora de ${dish.nameDishe}`;
+            dataForRequest.title = `Demora de ${dishLabel}`;
             dataForRequest.table = table;
-            dataForRequest.nameDish = dish.nameDishe;
+            dataForRequest.nameDish = dishLabel;
             dataForRequest.userName = data.userData.userName;
             dataForRequest.userId = data.userData.userId;
             dataForRequest.localName = data.localData.name;
             dataForRequest.localId = data.localData.localId;
-            dataForRequest.description = `Demora en preparación de ${dish.nameDishe}, tiempo total: ${timeTotalDelay}, ${timeDelaySubtraction.timeExceeding}`
+            dataForRequest.description = `Demora en preparación de ${dishLabel}, tiempo total: ${timeTotalDelay}, ${timeDelaySubtraction.timeExceeding}`
             dataForRequest.menu = text;
             // La nota del operador va aparte: el coordinador la ve en Client365 y no se envía al cliente
             dataForRequest.operatorNote = description.trim();
@@ -220,7 +226,7 @@ function TabletDelay({ awaitWindow, boxModal, reset, title: noveltyConfig, datos
                 ? preparationDescription({
                     ticket: tiket,
                     table,
-                    dish: dish?.nameDishe,
+                    dish: dishLabel,
                     start: time1,
                     end: time2,
                     kitchen: time3,
@@ -282,7 +288,7 @@ function TabletDelay({ awaitWindow, boxModal, reset, title: noveltyConfig, datos
                     title={`En tablet, contra el límite ${shift === 'night' ? 'de noche' : 'de día'}`}
                     elapsed={isClock(time1) && isClock(time2) ? delayPreparationTable : ''}
                     limit={limitNow}
-                    inTimeNote={`No pasa del tiempo de preparación de ${dish?.nameDishe ?? 'este plato'}: así no es una demora. Revisa las horas antes de enviarla.`}
+                    inTimeNote={`No pasa del tiempo de preparación de ${dishLabel || 'este plato'}: así no es una demora. Revisa las horas antes de enviarla.`}
                 />
 
                 <SwitchRow

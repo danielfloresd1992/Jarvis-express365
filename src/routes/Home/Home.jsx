@@ -12,6 +12,7 @@ import InboxImg from '../../component/inbox/images_inbox.jsx';
 import { InboxProvider } from '../../component/inbox/inboxContext.jsx';
 import AsideBar from '../../component/AsideBar/AsideBar.jsx';
 import { setEstablishment } from '../../store/slices/establishment.js';
+import { setDocumentConfig } from '../../store/slices/documentConfig.js';
 import { setLocals } from '../../store/slices/locals.js';
 import { limpiarReporteDemora } from '../../store/slices/reporteDemora.js';
 import { delayReportTitle } from '../../component/Main/Delay/reportDescription.js';
@@ -193,7 +194,7 @@ export default function Home() {
                 .then(response => {
                     console.log(response);
                     dispatch(setEstablishment(response.data));
-
+                    dispatch(setDocumentConfig(response.data?.config_report ?? null));
                 })
                 .catch(error => {
                     console.log(error);
@@ -207,13 +208,14 @@ export default function Home() {
         const localSelect = localSelector.filter(local => local._id === event.target.value);
         if (localSelect.length === 0) {
             dispatch(setEstablishment(null));
+            dispatch(setDocumentConfig(null));
             return;
         }
         getEstablishmentByIdFull(localSelect[0]._id)
             .then(response => {
                 localStorage.setItem('local_appExpress', JSON.stringify(localSelect));
                 dispatch(setEstablishment(response.data));
-
+                dispatch(setDocumentConfig(response.data?.config_report ?? null));
             })
             .catch(error => {
                 console.log(error);
