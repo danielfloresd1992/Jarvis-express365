@@ -5,29 +5,28 @@ import food from '../../../../public/ico/food.svg';
 import tablet from '../../../../public/ico/tablet/tablet.svg';
 import touchTablet from '../../../../public/ico/icons8-panel-táctil-100.png';
 import tiketIco from '../../../../public/ico/icons8-boleto-100.png'
-import { useState, useEffect, lazy, Suspense } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { showBoxModal } from '../../../store/slices/boxModal.js';
 import { selectProcessRegister } from '../../../store/slices/establishment.js';
+import { lazyWithRetry } from '../../../libs/lazyWithRetry.js';
+import { LimiteDeError } from '../../LimiteDeError.jsx';
 
 
-/*  LOS FORMULARIOS DE DEMORAS SE CARGAN CON 'lazy' (pedido del usuario, 2026-12-05, junto con las rutas de App.tsx)
+/*  LOS FORMULARIOS DE DEMORAS SE CARGAN CON 'lazyWithRetry' (pedido del usuario, 2026-12-05)
  *
- *  Cada uno se descarga la primera vez que se abre, no al arrancar Jarvis. El 'Suspense' de abajo (en el return) los
- *  espera sin enseñar nada, como el panel de inferencia de RegisterBoard.
+ *  Cada uno se descarga la primera vez que se abre, con reintentos automáticos si falla la carga del módulo
+ *  y protegido por LimiteDeError para no derribar Mesas ni el resto de la aplicación.
  */
 
-// lazyNamed = «un componente exportado con nombre (export { X }), cargado con lazy»: lazy solo entiende el 'default'
-const lazyNamed = (load, name) => lazy(() => load().then(module => ({ default: module[name] })));
-
-const DivAttention = lazyNamed(() => import('./first_attention/Div_first_attention.jsx'), 'DivAttention');
-const DelayDish = lazyNamed(() => import('./delayDish/DelayDish.jsx'), 'DelayDish');
-const Divclear = lazyNamed(() => import('./clean/DivClear.jsx'), 'Divclear');
-const Servises = lazyNamed(() => import('./servise/servise.jsx'), 'Servises');
-const TabletDelay = lazyNamed(() => import('./tablet/tablet.jsx'), 'TabletDelay');
-const TabletTouch = lazy(() => import('./tabletTouch/tablet_touch.jsx'));
-const ErrorTiket = lazy(() => import('./error_tiket/ErrorTiket.jsx'));
-const NoComanda = lazy(() => import('./no_comanda/NoComanda.jsx'));
+const DivAttention = lazyWithRetry(() => import('./first_attention/Div_first_attention.jsx'), 'DivAttention');
+const DelayDish = lazyWithRetry(() => import('./delayDish/DelayDish.jsx'), 'DelayDish');
+const Divclear = lazyWithRetry(() => import('./clean/DivClear.jsx'), 'Divclear');
+const Servises = lazyWithRetry(() => import('./servise/servise.jsx'), 'Servises');
+const TabletDelay = lazyWithRetry(() => import('./tablet/tablet.jsx'), 'TabletDelay');
+const TabletTouch = lazyWithRetry(() => import('./tabletTouch/tablet_touch.jsx'));
+const ErrorTiket = lazyWithRetry(() => import('./error_tiket/ErrorTiket.jsx'));
+const NoComanda = lazyWithRetry(() => import('./no_comanda/NoComanda.jsx'));
 
 
 
@@ -192,10 +191,12 @@ function Delay({ titlesJson, awaitWindow, boxModal, reset, reporteDemora, onRepo
                     </div>
                 )
             }
-            {/*  'Suspense' con 'fallback' vacío: mientras el formulario elegido se descarga no hay nada que enseñar  */}
-            <Suspense fallback={null}>
-                {render(title)}
-            </Suspense>
+            {/*  'Suspense' protegido con LimiteDeError: un fallo al cargar un formulario nunca tumba toda la app  */}
+            <LimiteDeError key={String(title)}>
+                <Suspense fallback={null}>
+                    {render(title)}
+                </Suspense>
+            </LimiteDeError>
         </>
     );
 }

@@ -76,15 +76,26 @@ export class LimiteDeError extends Component {
                     )
                 }
 
-                <button
-                    className='mt-3 rounded-md bg-[#0a3a66] text-[#aecbf0] hover:bg-[#0b4b85]'
-                    onClick={() => this.setState({ error: null, pila: '' })}
-                    //  El tamaño va en 'style': la regla global 'button {}' de index.css
-                    //  gana a las utilidades de Tailwind.
-                    style={{ padding: '4px 12px', fontSize: '11px' }}
-                >
-                    Reintentar
-                </button>
+                <div className='mt-3 flex items-center gap-2'>
+                    <button
+                        type='button'
+                        className='rounded-md bg-[#0a3a66] text-[#aecbf0] hover:bg-[#0b4b85]'
+                        onClick={() => this.setState({ error: null, pila: '' })}
+                        //  El tamaño va en 'style': la regla global 'button {}' de index.css
+                        //  gana a las utilidades de Tailwind.
+                        style={{ padding: '4px 12px', fontSize: '11px' }}
+                    >
+                        Reintentar
+                    </button>
+                    <button
+                        type='button'
+                        className='rounded-md bg-[#1a4d2e] text-[#d8f3dc] hover:bg-[#23693e]'
+                        onClick={() => window.location.reload()}
+                        style={{ padding: '4px 12px', fontSize: '11px' }}
+                    >
+                        Recargar aplicación
+                    </button>
+                </div>
 
             </div>
         );

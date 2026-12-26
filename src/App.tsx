@@ -1,19 +1,20 @@
 import './index.css';
-import { lazy, Suspense, FC } from 'react';
+import { Suspense, FC } from 'react';
 import { HashRouter, Routes, Route } from "react-router-dom";
 import "./App.css";
 import { ProtectedRoutes } from './component/ProtetedRouters.jsx';
 import AppInitializer from './component/AppInitializer.jsx';
 import LoadingPage from './component/loanding/loadingPage.jsx';
 import BoxModal from './component/BoxModal/BoxModal.jsx';
+import { lazyWithRetry } from './libs/lazyWithRetry.js';
+import { LimiteDeError } from './component/LimiteDeError.jsx';
 
 
-//  TODAS LAS RUTAS SE CARGAN CON 'lazy' (pedido del usuario, 2026-12-05, como los formularios de Demoras): cada pantalla
-//  se descarga al entrar en ella, y mientras tanto su 'Suspense' enseña la barra de carga. LoginUser se exporta con
-//  nombre (export { LoginUser }) y lazy solo entiende el 'default': por eso el .then.
-const LoginUser = lazy(() => import('./routes/form/Form.jsx').then(module => ({ default: module.LoginUser })));
-const Home = lazy(() => import('@/routes/Home/Home'));
-const ModalData = lazy(() => import('./component/ModalData/ModalData.jsx'));
+//  TODAS LAS RUTAS SE CARGAN CON 'lazyWithRetry': reintenta automáticamente ante micro-cortes o despliegues
+//  nuevos y, si aun así falla, LimiteDeError impide que toda la app quede en blanco.
+const LoginUser = lazyWithRetry(() => import('./routes/form/Form.jsx'), 'LoginUser');
+const Home = lazyWithRetry(() => import('@/routes/Home/Home'));
+const ModalData = lazyWithRetry(() => import('./component/ModalData/ModalData.jsx'));
 
 
 
@@ -43,7 +44,8 @@ const App: FC = () => {
         <HashRouter>
             <AppInitializer>
                 <div className="App">
-                    <Routes>
+                    <LimiteDeError>
+                        <Routes>
 
                         <Route
                             path={'/'}
@@ -78,7 +80,8 @@ const App: FC = () => {
 
 
                         <Route path="*" element={<NotFount />} />
-                    </Routes>
+                        </Routes>
+                    </LimiteDeError>
                 </div>
             </AppInitializer>
 

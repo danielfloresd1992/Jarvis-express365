@@ -1,5 +1,6 @@
 import './style.css';
-import { lazy, Suspense, useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
+import { lazyWithRetry } from '../../libs/lazyWithRetry.js';
 import { useSelector } from 'react-redux';
 import { useTabletContext } from '../tabletScreen/tablet.provider.jsx';
 import Registers from '../tabletScreen/assets/registers/Registers.jsx';
@@ -21,7 +22,7 @@ import { setTableMaximized } from '../../hook/useTableMaximized.js';
 
 
 //  Igual que en register.controller.jsx: hoy siempre; con 'REGISTRO_ACTIVO' en false, el panel ni entra en el paquete.
-const InferencePanel = REGISTRO_ACTIVO ? lazy(() => import('../tabletScreen/assets/inference/InferencePanel.jsx')) : null;
+const InferencePanel = REGISTRO_ACTIVO ? lazyWithRetry(() => import('../tabletScreen/assets/inference/InferencePanel.jsx')) : null;
 
 
 /*  @param {node} fallback  lo que va en el centro cuando aquí no hay tablet

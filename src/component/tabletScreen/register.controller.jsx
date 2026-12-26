@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { lazyWithRetry } from '../../libs/lazyWithRetry.js';
 
 //  LA LÓGICA — la sesión entera sale de un hook, el mismo que usa la ventana principal (hook/useTabletSession.jsx)
 import { useTabletSession } from './hook/useTabletSession.jsx';
@@ -75,7 +76,7 @@ import Registers from './assets/registers/Registers.jsx';
  *  la aplicación publicada. Si algún día se pone en false, Vite ve que esta rama no se alcanza nunca y
  *  ni el panel ni su hoja de estilos entran en el paquete.
  */
-const InferencePanel = REGISTRO_ACTIVO ? lazy(() => import('./assets/inference/InferencePanel.jsx')) : null;
+const InferencePanel = REGISTRO_ACTIVO ? lazyWithRetry(() => import('./assets/inference/InferencePanel.jsx')) : null;
 
 
 
